@@ -1,16 +1,16 @@
 # Final Project
 
-**Team Number:**
+**Team Number:**5
 
-**Team Name:**
+**Team Name:** TBD
 
 | Team Member Name | Email Address       |
 |------------------|---------------------|
-| [Name 1]         | [Email 1]           |
-| [Name 2]         | [Email 2]           |
-| [Name 3]         | [Email 3]           |
+| Jiarui Chen         | chen50@engineering.upenn.edu           |
+| Jiaqi Zhao          | zhaojiaq@engineering.upenn.edu           |
+| Haoyuan tong         | thytong@engineering.upenn.edu           |
 
-**GitHub Repository URL:**
+**GitHub Repository URL:**https://github.com/upenn-embedded/ese5190-s26-finalproject-t5
 
 **GitHub Pages Website URL:** [for final submission]*
 
