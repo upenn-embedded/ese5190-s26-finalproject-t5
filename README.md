@@ -1,6 +1,6 @@
 # Final Project
 
-**Team Number:**5
+**Team Number:** 5
 
 **Team Name:** TBD
 
@@ -10,7 +10,7 @@
 | Jiaqi Zhao          | zhaojiaq@engineering.upenn.edu           |
 | Haoyuan tong         | thytong@engineering.upenn.edu           |
 
-**GitHub Repository URL:**https://github.com/upenn-embedded/ese5190-s26-finalproject-t5
+**GitHub Repository URL:** https://github.com/upenn-embedded/ese5190-s26-finalproject-t5
 
 **GitHub Pages Website URL:** [for final submission]*
 
