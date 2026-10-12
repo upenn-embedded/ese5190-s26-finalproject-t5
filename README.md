@@ -17,9 +17,12 @@
 ## Final Project Proposal
 
 ### 1. Abstract
-
+BrewPrint is a consumer-friendly device that measures the physical and chemical characteristics of brewed coffee. The device measures pH, electrical conductivity, temperature, and optical color to create a simple feature profile for each coffee，allowing users to save a favorite cup as a benchmark reference sample. It presents the measured values and simple descriptions through a display, colored LEDs, and sound feedback. Rather than rating coffee subjectively, BrewPrint helps users better understand the characteristics of different coffees. Over time, users can use the collected measurements to learn more about their personal preferences and make better-informed choices when selecting coffee beans, roast levels, and brewing methods in the future.
 ### 2. Motivation
-
+Most coffee drinkers describe coffee using words such as acidic, strong, light, or dark. However, these descriptions are subjective, and users usually do not have an easy way to measure the physical and chemical characteristics of their coffee.
+BrewPrint provides a simple way for ordinary users to measure several features of brewed coffee, including pH, electrical conductivity, temperature, and optical color. The device presents these measurements through a clear display, LEDs, and simple categories that are easier to understand than raw sensor data.
+The goal is not to judge whether a coffee is good or bad. Instead, it gives users a consistent set of measurements that they can use to understand and compare different coffees on their own. For example, users may observe how roast level, coffee beans, water temperature, or brewing method affect the measured results.
+From an engineering perspective, BrewPrint is an ideal and comprehensive embedded systems design problem. It integrates analog sensors (ADC reading for pH and conductivity), digital communication protocols (I2C/SPI for displays and sensors), hardware timers, interrupts (for pushbuttons and event handling), signal filtering (debouncing), and potential motor/actuator control for automated probe lowering. This combination of multi-sensor inputs and diverse user outputs makes it a challenging yet highly achievable device.
 ### 3. System Block Diagram
 
 ### 4. Design Sketches
