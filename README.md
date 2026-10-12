@@ -2,7 +2,7 @@
 
 **Team Number:** 5
 
-**Team Name:** TBD
+**Team Name:** BrewPrint
 
 | Team Member Name | Email Address       |
 |------------------|---------------------|
