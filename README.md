@@ -20,7 +20,9 @@
 MyBrew is a gesture-controlled coffee mixing system that allows users to prepare a customized drink through a handheld IMU controller. Coffee, milk, and sugar solution are stored in separate containers and delivered into the user’s cup by three small pumps. A pushbutton on the controller allows the user to select which ingredient to control, while the orientation of the IMU determines how much of the selected liquid is dispensed. A load cell continuously measures the weight of the cup, supports automatic taring, and stops the pumps when the drink reaches the selected cup capacity. A display shows the current weight of each ingredient and the total drink weight in real time.
 ### 2. Motivation
 Many coffee enthusiasts enjoy adjusting the amounts of coffee, milk, and sweetener to create a drink that matches their personal preference. Our goal is to make this process more interactive, measurable, and repeatable while allowing the user to remain in control of the recipe. The system uses gesture input to provide a natural way to control liquid dispensing and uses real-time weight measurements to record the amount of each ingredient. This allows users to explore different ingredient ratios, understand how their choices affect the final drink, and reproduce a preferred recipe in the future.
+
 The system combines manual decision-making with automatic measurement and dispensing. The user selects coffee, milk, or sugar solution with a button and controls the selected pump by tilting a handheld IMU controller. The load cell measures the change in cup weight while the liquid is being dispensed. The software uses this information to calculate the amount of each ingredient and show the current recipe on the display. When the total weight reaches the selected cup capacity, the system stops the pumps automatically. This feedback process allows the user to customize the drink while the device handles measurement, ingredient tracking, and overflow prevention.
+
 The project also studies how gesture-based input can be used in a real-time embedded control system. The software must read the IMU and load cell at regular intervals, process button events, control multiple pumps, update the display, and continuously check the cup weight. These operations require timers, interrupts, digital communication, PWM or GPIO output, signal filtering, and task scheduling. Therefore, the project provides a practical way to apply the embedded systems concepts covered in the course while creating a functional and user-controlled coffee mixing device.
 
 ### 3. System Block Diagram
@@ -31,7 +33,21 @@ The project also studies how gesture-based input can be used in a real-time embe
 
 **5.1 Definitions, Abbreviations**
 
-Here, you will define any special terms, acronyms, or abbreviations you plan to use for hardware
+- **Timer:** A hardware peripheral used to generate periodic events. In this project, timers schedule IMU sampling, weight measurement, display updates, button debouncing, and pump-control tasks.
+
+- **Interrupt and ISR:** An interrupt temporarily redirects the program to an Interrupt Service Routine (ISR) when an event occurs. In this project, interrupts respond to button presses and timer events.
+
+- **IMU:** An Inertial Measurement Unit used to measure the orientation and motion of the handheld controller. The software converts the IMU data into tilt angles and dispensing commands.
+
+- **ADC:** An Analog-to-Digital Converter used to convert analog sensor signals into digital values. In this project, the ADC converts the load-cell signal into weight data that can be processed by the microcontroller.
+
+- **PWM:** Pulse Width Modulation used to control the average power delivered to a pump. The PWM duty cycle determines how long the pump-control signal remains active during each PWM period.
+
+- **Serial Communication:** A method of transferring data between the microcontroller and peripheral devices. This project uses I2C to communicate with the IMU and display, and UART to transmit debugging and validation data.
+
+- **RTS and RMS:** A Real-Time System (RTS) must complete tasks within defined timing requirements. Rate Monotonic Scheduling (RMS) assigns higher priority to periodic tasks with shorter execution periods.
+
+- **State Machine:** A software structure that divides system operation into defined states and controls transitions between them. The main states of this project are `INIT`, `TARE`, `READY`, `DISPENSING`, `COMPLETE`, and `ERROR`.
 
 **5.2 Functionality**
 
