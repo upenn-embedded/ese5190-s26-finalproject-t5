@@ -2,7 +2,7 @@
 
 **Team Number:** 5
 
-**Team Name:** BrewPrint
+**Team Name:** **MyBrew**
 
 | Team Member Name | Email Address       |
 |------------------|---------------------|
@@ -17,12 +17,12 @@
 ## Final Project Proposal
 
 ### 1. Abstract
-BrewPrint is a consumer-friendly device that measures the physical and chemical characteristics of brewed coffee. The device measures pH, electrical conductivity, temperature, and optical color to create a simple feature profile for each coffee，allowing users to save a favorite cup as a benchmark reference sample. It presents the measured values and simple descriptions through a display, colored LEDs, and sound feedback. Rather than rating coffee subjectively, BrewPrint helps users better understand the characteristics of different coffees. Over time, users can use the collected measurements to learn more about their personal preferences and make better-informed choices when selecting coffee beans, roast levels, and brewing methods in the future.
+MyBrew is a gesture-controlled coffee mixing system that allows users to prepare a customized drink through a handheld IMU controller. Coffee, milk, and sugar solution are stored in separate containers and delivered into the user’s cup by three small pumps. A pushbutton on the controller allows the user to select which ingredient to control, while the orientation of the IMU determines how much of the selected liquid is dispensed. A load cell continuously measures the weight of the cup, supports automatic taring, and stops the pumps when the drink reaches the selected cup capacity. A display shows the current weight of each ingredient and the total drink weight in real time.
 ### 2. Motivation
-Most coffee drinkers describe coffee using words such as acidic, strong, light, or dark. However, these descriptions are subjective, and users usually do not have an easy way to measure the physical and chemical characteristics of their coffee.
-BrewPrint provides a simple way for ordinary users to measure several features of brewed coffee, including pH, electrical conductivity, temperature, and optical color. The device presents these measurements through a clear display, LEDs, and simple categories that are easier to understand than raw sensor data.
-The goal is not to judge whether a coffee is good or bad. Instead, it gives users a consistent set of measurements that they can use to understand and compare different coffees on their own. For example, users may observe how roast level, coffee beans, water temperature, or brewing method affect the measured results.
-From an engineering perspective, BrewPrint is an ideal and comprehensive embedded systems design problem. It integrates analog sensors (ADC reading for pH and conductivity), digital communication protocols (I2C/SPI for displays and sensors), hardware timers, interrupts (for pushbuttons and event handling), signal filtering (debouncing), and potential motor/actuator control for automated probe lowering. This combination of multi-sensor inputs and diverse user outputs makes it a challenging yet highly achievable device.
+Many coffee enthusiasts enjoy adjusting the amounts of coffee, milk, and sweetener to create a drink that matches their personal preference. Our goal is to make this process more interactive, measurable, and repeatable while allowing the user to remain in control of the recipe. The system uses gesture input to provide a natural way to control liquid dispensing and uses real-time weight measurements to record the amount of each ingredient. This allows users to explore different ingredient ratios, understand how their choices affect the final drink, and reproduce a preferred recipe in the future.
+The system combines manual decision-making with automatic measurement and dispensing. The user selects coffee, milk, or sugar solution with a button and controls the selected pump by tilting a handheld IMU controller. The load cell measures the change in cup weight while the liquid is being dispensed. The software uses this information to calculate the amount of each ingredient and show the current recipe on the display. When the total weight reaches the selected cup capacity, the system stops the pumps automatically. This feedback process allows the user to customize the drink while the device handles measurement, ingredient tracking, and overflow prevention.
+The project also studies how gesture-based input can be used in a real-time embedded control system. The software must read the IMU and load cell at regular intervals, process button events, control multiple pumps, update the display, and continuously check the cup weight. These operations require timers, interrupts, digital communication, PWM or GPIO output, signal filtering, and task scheduling. Therefore, the project provides a practical way to apply the embedded systems concepts covered in the course while creating a functional and user-controlled coffee mixing device.
+
 ### 3. System Block Diagram
 
 ### 4. Design Sketches
@@ -72,9 +72,9 @@ Here, you will define any special terms, acronyms, or abbreviations you plan to 
 | MVP Demo   |                        |                      |
 | Final Demo |                        |                      |
 
-**This is the end of the Project Proposal section. The remaining sections will be filled out based on the milestone schedule.**
 
-## Sprint Review #1
+
+<!-- ## Sprint Review #1
 
 ### Last week's progress
 
@@ -119,5 +119,5 @@ If you’ve never made a GitHub pages website before, you can follow this webpag
 ### 4. Conclusion
 
 
-## References
+## References -->
 
