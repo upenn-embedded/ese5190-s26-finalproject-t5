@@ -51,9 +51,8 @@ The project also studies how gesture-based input can be used in a real-time embe
 
 **5.2 Functionality**
 
-| ID     | Description                                                                                                                                                                                                              |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-
+| ID | Description |
+|---|---|
 | **SRS-01** | A hardware timer keeps the main software tasks running at regular intervals instead of using long blocking delays. The program reads the IMU and load cell about every 100 ms and refreshes the display about every 200 ms. The timing will be checked using UART timestamps during a 10-second test. |
 | **SRS-02** | The button on the handheld controller uses a GPIO interrupt to switch between coffee, milk, and sugar solution. The ISR only records that a button event occurred, and the main program handles the ingredient change. A 50 ms software debounce prevents one press from creating several events. During validation, the button will be pressed 20 times, and each press should move the selection forward exactly once. |
 | **SRS-03** | The IMU is read through I2C, and its acceleration data is converted into the tilt of the handheld controller. Small movements near the resting position are ignored so that the pumps do not start by accident. Tilting the controller starts the selected pump, and returning it to the neutral position stops the pump. We will test each ingredient with at least 10 tilt-and-return motions and confirm that the correct pump responds each time. |
