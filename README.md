@@ -29,7 +29,9 @@ The project also studies how gesture-based input can be used in a real-time embe
 
 ![System Block Diagram](images/System%20Block%20Diagram.jpg)
 
-### 4. Design Sketches
+### 4. Design Sketch
+
+![Design Sketch](images/Design%20Sketch.jpg)
 
 ### 5. Software Requirements Specification (SRS)
 
