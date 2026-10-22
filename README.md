@@ -25,6 +25,8 @@ The goal is not to judge whether a coffee is good or bad. Instead, it gives user
 From an engineering perspective, BrewPrint is an ideal and comprehensive embedded systems design problem. It integrates analog sensors (ADC reading for pH and conductivity), digital communication protocols (I2C/SPI for displays and sensors), hardware timers, interrupts (for pushbuttons and event handling), signal filtering (debouncing), and potential motor/actuator control for automated probe lowering. This combination of multi-sensor inputs and diverse user outputs makes it a challenging yet highly achievable device.
 ### 3. System Block Diagram
 
+![System Block Diagram](images/System%20Block%20Diagram.jpg)
+
 ### 4. Design Sketches
 
 ### 5. Software Requirements Specification (SRS)
@@ -62,62 +64,17 @@ Here, you will define any special terms, acronyms, or abbreviations you plan to 
 
 ### 8. Final Demo Goals
 
+BrewPrint will be demonstrated on a table with three liquid containers for water, coffee concentrate, and milk. The user will first long press the button to turn on the device, and the buzzer will produce a short beep. The load cell will detect whether a cup is placed on the weighing platform before dispensing.
+
+The user can press the button to enter liquid selection mode and rotate the IMU controller to select a liquid. The corresponding LED will blink during selection and remain on after confirmation. The user can then rotate the controller to adjust the pump speed. During dispensing, the LCD will display the amount of liquid added to the cup. The pump will stop if the cup is removed. The user can repeat this process to mix different liquids. Long pressing the button again will turn off the device with a longer beep.
+
+The demonstration will be conducted indoors and will require a stable table and a power supply. All liquid containers will be filled and the load cell will be calibrated in advance. A tray will be placed under the device to prevent spills.
 
 ### 9. Sprint Planning
 
-| Milestone  | Functionality Achieved | Distribution of Work |
-| ---------- | ---------------------- | -------------------- |
-| Sprint #1  |                        |                      |
-| Sprint #2  |                        |                      |
-| MVP Demo   |                        |                      |
-| Final Demo |                        |                      |
-
-**This is the end of the Project Proposal section. The remaining sections will be filled out based on the milestone schedule.**
-
-## Sprint Review #1
-
-### Last week's progress
-
-### Current state of project
-
-### Next week's plan
-
-## Sprint Review #2
-
-### Last week's progress
-
-### Current state of project
-
-### Next week's plan
-
-## MVP Demo
-
-## Final Report
-
-Don't forget to make the GitHub pages public website!
-If you’ve never made a GitHub pages website before, you can follow this webpage (though, substitute your final project repository for the GitHub username one in the quickstart guide):  [https://docs.github.com/en/pages/quickstart](https://docs.github.com/en/pages/quickstart)
-
-### 1. Video
-
-### 2. Images
-
-### 3. Results
-
-#### 3.1 Software Requirements Specification (SRS) Results
-
-| ID     | Description                                                                                               | Validation Outcome                                                                          |
-| ------ | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| SRS-01 | The IMU 3-axis acceleration will be measured with 16-bit depth every 100 milliseconds +/-10 milliseconds. | Confirmed, logged output from the MCU is saved to "validation" folder in GitHub repository. |
-
-#### 3.2 Hardware Requirements Specification (HRS) Results
-
-| ID     | Description                                                                                                                        | Validation Outcome                                                                                                      |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| HRS-01 | A distance sensor shall be used for obstacle detection. The sensor shall detect obstacles at a maximum distance of at least 10 cm. | Confirmed, sensed obstacles up to 15cm. Video in "validation" folder, shows tape measure and logged output to terminal. |
-|        |                                                                                                                                    |                                                                                                                         |
-
-### 4. Conclusion
-
-
-## References
-
+| Milestone | Functionality Achieved | Distribution of Work |
+|---|---|---|
+| Sprint #1 | Select the main components and test them separately, including the IMU, load cell, pumps, button, LEDs, LCD, and buzzer. | **Member 1:** Set up the basic firmware and test the IMU and button. **Member 2:** Select components and test the sensors and pump drivers. **Member 3:** Design the device structure and test the LCD, LEDs, and buzzer. |
+| Sprint #2 | Connect the components to the MCU and implement basic liquid selection, pump control, weight measurement, and LCD display. | **Member 1:** Develop the main control program and combine the firmware modules. **Member 2:** Work on pump control and load cell calibration. **Member 3:** Build the prototype, program the display and indicators, and help with debugging. |
+| MVP Demo | Demonstrate basic liquid dispensing using the button, cup detection, and weight measurement. The LEDs and buzzer should work properly, and the LCD should show whether a cup is present or removed. Basic IMU readings and pump operation will also be tested. | **Member 1:** Test the main program and button functions. **Member 2:** Check the sensor readings and pump operation. **Member 3:** Assemble the basic device and test the user interface. |
+| Final Demo | Complete the dispensing system for water, coffee, and milk. Use the IMU to select liquids and adjust the flow rate. The LCD will display the weight, while the LEDs and buzzer provide feedback. The pump will stop automatically when the cup is removed. | **Member 1:** Complete the firmware and control functions. **Member 2:** Finish hardware testing and calibration. **Member 3:** Complete the enclosure and device assembly. All members will work together on system integration and final testing. |
