@@ -84,11 +84,13 @@ Here, you will define any special terms, acronyms, or abbreviations you plan to 
 
 ### 8. Final Demo Goals
 
-BrewPrint will be demonstrated on a table with three liquid containers for water, coffee concentrate, and milk. The user will first long press the button to turn on the device, and the buzzer will produce a short beep. The load cell will detect whether a cup is placed on the weighing platform before dispensing.
+BrewPrint will be demonstrated on a table with three liquid containers for water, coffee concentrate, and milk. The user will first long press the button to turn on the device, and the buzzer will produce a short beep. The system will check whether a cup is placed on the weighing platform before dispensing.
 
-The user can press the button to enter liquid selection mode and rotate the IMU controller to select a liquid. The corresponding LED will blink during selection and remain on after confirmation. The user can then rotate the controller to adjust the pump speed. During dispensing, the LCD will display the amount of liquid added to the cup. The pump will stop if the cup is removed. The user can repeat this process to mix different liquids. Long pressing the button again will turn off the device with a longer beep.
+The user can short press the button to enter liquid selection mode and rotate the IMU controller to choose a liquid. The corresponding LED will blink during selection. After another short press, the selected liquid will be confirmed, and its LED will remain on. The user can then tilt the controller to adjust the dispensing speed. To switch to another liquid, the user can press the button again to stop dispensing and return to selection mode.
 
-The demonstration will be conducted indoors and will require a stable table and a power supply. All liquid containers will be filled and the load cell will be calibrated in advance. A tray will be placed under the device to prevent spills.
+During dispensing, the LCD will show the amount of liquid added to the cup. The pump will stop automatically if the cup is removed or reaches the preset maximum weight, preventing overflow. The user can long press the button to turn off the device, followed by a longer beep.
+
+The demonstration will be conducted indoors with a stable table and a power supply. The liquid containers will be filled and the weighing platform will be calibrated in advance.
 
 ### 9. Sprint Planning
 
