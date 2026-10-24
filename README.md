@@ -86,7 +86,7 @@ The project also studies how multiple sensors, actuators, and user-interface com
 | ID | Description |
 |---|---|
 | HRS-01 | **Power Management:** The system shall operate from a 12V DC power source and provide a regulated 5V supply for low-voltage electronics. The 5V output shall remain within ±5% of its nominal voltage under a continuous load of at least 500mA. |
-| HRS-02 | **Pump Control:** The system shall incorporate three independently controlled liquid pumps operating at 12V DC. Each pump shall be controlled through a dedicated motor driver capable of receiving PWM signals from the MCU. |
+| HRS-02 | **Pump Control:** The system shall incorporate three independently controlled liquid pumps operating at 12V DC. Each pump shall be controlled through a dedicated MOSFET driver capable of receiving PWM signals from the MCU. |
 | HRS-03 | **Liquid Dispensing:** Each liquid pump shall be capable of dispensing at least 50mL of water within 60 seconds under normal operating conditions. |
 | HRS-04 | **Weight Measurement:** The system shall incorporate a weight sensing mechanism capable of measuring the combined weight of a beverage container and its contents over a range of at least 0–500g, with an accuracy of ±5g after calibration. |
 | HRS-05 | **Temperature Measurement:** The system shall incorporate an analog temperature sensor capable of measuring liquid temperature over a range of 10°C to 40°C, with an accuracy of ±2°C compared to a reference thermometer. |
