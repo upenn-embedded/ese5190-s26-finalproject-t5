@@ -70,18 +70,34 @@ The project also studies how multiple sensors, actuators, and user-interface com
 
 **6.1 Definitions, Abbreviations**
 
-Here, you will define any special terms, acronyms, or abbreviations you plan to use for hardware
+| Term | Definition |
+|---|---|
+| MCU | Microcontroller Unit; the main processing unit responsible for controlling the system. |
+| GPIO | General-Purpose Input/Output; digital pins used to interface with peripheral devices. |
+| PWM | Pulse Width Modulation; a technique used to control the operation and speed of motors. |
+| ADC | Analog-to-Digital Converter; converts analog sensor signals into digital values. |
+| SPI | Serial Peripheral Interface; a communication protocol used to communicate with peripheral devices. |
+| NTC | Negative Temperature Coefficient; a thermistor whose resistance decreases as temperature increases. |
+| Buck Converter | A DC-to-DC switching regulator that steps down a higher input voltage to a lower regulated output voltage. |
+| MOSFET | Metal-Oxide-Semiconductor Field-Effect Transistor; an electronic switch used to control power delivery to a load. |
 
 **6.2 Functionality**
 
-| ID     | Description                                                                                                                        |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| HRS-01 | A distance sensor shall be used for obstacle detection. The sensor shall detect obstacles at a maximum distance of at least 10 cm. |
-| HRS-02 | A noisemaker shall be inside the trap with a strength of at least 55 dB.                                                           |
-| HRS-03 | An electronic motor shall be used to reset the trap remotely and have a torque of 40 Nm in order to reset the trap mechanism.      |
-| HRS-04 | A camera sensor shall be used to capture images of the trap interior. The resolution shall be at least 480p.                       |
+| ID | Description |
+|---|---|
+| HRS-01 | **Power Management:** The system shall operate from a 12V DC power source and provide a regulated 5V supply for low-voltage electronics. The 5V output shall remain within ±5% of its nominal voltage under a continuous load of at least 500mA. |
+| HRS-02 | **Pump Control:** The system shall incorporate three independently controlled liquid pumps operating at 12V DC. Each pump shall be controlled through a dedicated motor driver capable of receiving PWM signals from the MCU. |
+| HRS-03 | **Liquid Dispensing:** Each liquid pump shall be capable of dispensing at least 50mL of water within 60 seconds under normal operating conditions. |
+| HRS-04 | **Weight Measurement:** The system shall incorporate a weight sensing mechanism capable of measuring the combined weight of a beverage container and its contents over a range of at least 0–500g, with an accuracy of ±5g after calibration. |
+| HRS-05 | **Temperature Measurement:** The system shall incorporate an analog temperature sensor capable of measuring liquid temperature over a range of 10°C to 40°C, with an accuracy of ±2°C compared to a reference thermometer. |
+| HRS-06 | **User Input:** The system shall provide a rotary input mechanism for navigating beverage options and a push-button input for confirming selections. The input system shall correctly detect at least 19 out of 20 rotational steps and 10 out of 10 button presses during validation testing. |
+| HRS-07 | **Visual Display:** The system shall incorporate a display with a resolution of at least 128 × 160 pixels and support serial communication with the MCU. The display shall be capable of presenting beverage selections, weight measurements, temperature readings, and dispensing status. |
+| HRS-08 | **Audible Feedback:** The system shall provide an audible notification mechanism to indicate dispensing completion or system errors. The notification shall be audible from a distance of at least 0.5m in a quiet indoor environment. |
 
 ### 7. Bill of Materials (BOM)
+
+https://docs.google.com/spreadsheets/d/1lhF5WqnsaCRN9_BqGA2ylGXNG87b9n7tQWvP0z98424/edit?usp=sharing
+
 
 
 ### 8. Final Demo Goals
