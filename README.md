@@ -27,11 +27,11 @@ The project also studies how multiple sensors, actuators, and user-interface com
 
 ### 3. System Block Diagram
 
-![System Block Diagram](images/System%20Block%20Diagram.jpg)
+![System Block Diagram](images/System%20Block%20Diagram%20V2.jpg)
 
 ### 4. Design Sketch
 
-![Design Sketch](images/Design%20Sketch.jpg)
+![Design Sketch](images/MyBrew_Design_Sketch_V2.jpg)
 
 ### 5. Software Requirements Specification (SRS)
 
@@ -86,19 +86,19 @@ Here, you will define any special terms, acronyms, or abbreviations you plan to 
 
 ### 8. Final Demo Goals
 
-BrewPrint will be demonstrated on a table with three liquid containers for water, coffee concentrate, and milk. The user will first long press the button to turn on the device, and the buzzer will produce a short beep. The system will check whether a cup is placed on the weighing platform before dispensing.
+MyBrew will be demonstrated on a table with three liquid containers for water, coffee concentrate, and milk. The user will first place an empty cup on the weighing platform, and the system will detect its presence.
 
-The user can short press the button to enter liquid selection mode and rotate the IMU controller to choose a liquid. The corresponding LED will blink during selection. After another short press, the selected liquid will be confirmed, and its LED will remain on. The user can then tilt the controller to adjust the dispensing speed. To switch to another liquid, the user can press the button again to stop dispensing and return to selection mode.
+The user can rotate and press the rotary encoder to set and confirm the amount of each liquid. The LCD will display the selected recipe and the milk temperature measured by the temperature sensor. After confirming the settings, the user can start the preparation.
 
-During dispensing, the LCD will show the amount of liquid added to the cup. The pump will stop automatically if the cup is removed or reaches the preset maximum weight, preventing overflow. The user can long press the button to turn off the device, followed by a longer beep.
+The three pumps will dispense the liquids according to the selected recipe. Since the pumps operate at a relatively low speed, the user can do other tasks nearby without manually controlling the dispensing process. During preparation, the LCD will show the current weight and progress. If the cup is removed, the weight limit is reached, or an error is detected, the system will stop dispensing and display a warning. The buzzer will notify the user when the drink is ready or when an error occurs.
 
-The demonstration will be conducted indoors with a stable table and a power supply. The liquid containers will be filled and the weighing platform will be calibrated in advance.
+The demonstration will be conducted indoors with a stable table and a power supply. The liquid containers will be filled, the milk will be kept cold, and the weighing platform will be calibrated in advance.
 
 ### 9. Sprint Planning
 
 | Milestone | Functionality Achieved | Distribution of Work |
 |---|---|---|
-| Sprint #1 | Select the main components and test them separately, including the IMU, load cell, pumps, button, LEDs, LCD, and buzzer. | **Member 1:** Set up the basic firmware and test the IMU and button. **Member 2:** Select components and test the sensors and pump drivers. **Member 3:** Design the device structure and test the LCD, LEDs, and buzzer. |
-| Sprint #2 | Connect the components to the MCU and implement basic liquid selection, pump control, weight measurement, and LCD display. | **Member 1:** Develop the main control program and combine the firmware modules. **Member 2:** Work on pump control and load cell calibration. **Member 3:** Build the prototype, program the display and indicators, and help with debugging. |
-| MVP Demo | Demonstrate basic liquid dispensing using the button, cup detection, and weight measurement. The LEDs and buzzer should work properly, and the LCD should show whether a cup is present or removed. Basic IMU readings and pump operation will also be tested. | **Member 1:** Test the main program and button functions. **Member 2:** Check the sensor readings and pump operation. **Member 3:** Assemble the basic device and test the user interface. |
-| Final Demo | Complete the dispensing system for water, coffee, and milk. Use the IMU to select liquids and adjust the flow rate. The LCD will display the weight, while the LEDs and buzzer provide feedback. The pump will stop automatically when the cup is removed. | **Member 1:** Complete the firmware and control functions. **Member 2:** Finish hardware testing and calibration. **Member 3:** Complete the enclosure and device assembly. All members will work together on system integration and final testing. |
+| Sprint #1 | Select the main components and test them separately, including the rotary encoder, load cell, temperature sensor, pumps, LCD, and buzzer. | **Member 1:** Set up the basic firmware and test the rotary encoder. **Member 2:** Select components and test the sensors and pump drivers. **Member 3:** Design the device structure and test the LCD and buzzer. |
+| Sprint #2 | Connect the components to the MCU and implement recipe settings, pump control, weight measurement, temperature monitoring, and LCD display. | **Member 1:** Develop the main control program and integrate the firmware modules. **Member 2:** Work on pump control and sensor calibration. **Member 3:** Build the prototype, program the display functions, and help with debugging. |
+| MVP Demo | Demonstrate basic liquid dispensing, cup detection, and weight measurement. The rotary encoder should allow basic user input, while the LCD displays the cup status and measured weight. The temperature sensor and buzzer should also work properly. | **Member 1:** Test the main program and rotary encoder. **Member 2:** Verify sensor readings and pump operation. **Member 3:** Assemble the basic device and test the user interface. |
+| Final Demo | Complete the automatic mixing system for water, coffee, and milk. Users can set a recipe using the rotary encoder and start preparation. The LCD will display the recipe, milk temperature, and dispensing progress. The system will stop dispensing when the target weight is reached or an error occurs, and the buzzer will notify the user. | **Member 1:** Complete the firmware and control functions. **Member 2:** Finish hardware testing and calibration. **Member 3:** Complete the enclosure and device assembly. All members will participate in system integration, debugging, and final testing. |
