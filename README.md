@@ -27,7 +27,7 @@ The project also studies how multiple sensors, actuators, and user-interface com
 
 ### 3. System Block Diagram
 
-![System Block Diagram](images/System%20Block%20Diagram%20V2.jpg)
+![System Block Diagram](images/System%20Block%20Diagram%20V2.png)
 
 ### 4. Design Sketch
 
