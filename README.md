@@ -118,3 +118,13 @@ The demonstration will be conducted indoors with a stable table and a power supp
 | Sprint #2 | Connect the components to the MCU and implement recipe settings, pump control, weight measurement, temperature monitoring, and LCD display. | **Member 1:** Develop the main control program and integrate the firmware modules. **Member 2:** Work on pump control and sensor calibration. **Member 3:** Build the prototype, program the display functions, and help with debugging. |
 | MVP Demo | Demonstrate basic liquid dispensing, cup detection, and weight measurement. The rotary encoder should allow basic user input, while the LCD displays the cup status and measured weight. The temperature sensor and buzzer should also work properly. | **Member 1:** Test the main program and rotary encoder. **Member 2:** Verify sensor readings and pump operation. **Member 3:** Assemble the basic device and test the user interface. |
 | Final Demo | Complete the automatic mixing system for water, coffee, and milk. Users can set a recipe using the rotary encoder and start preparation. The LCD will display the recipe, milk temperature, and dispensing progress. The system will stop dispensing when the target weight is reached or an error occurs, and the buzzer will notify the user. | **Member 1:** Complete the firmware and control functions. **Member 2:** Finish hardware testing and calibration. **Member 3:** Complete the enclosure and device assembly. All members will participate in system integration, debugging, and final testing. |
+
+
+## Sprint Review #1
+
+### Last week's progress
+We finished our BOM file and ordered the necessary parts and devices on Digikey for our group. Then we assigned the tasks and responsibilities for each team member. One of us is reponsible for designing the software architecture of the project. One of us is reponsible for building the hardware architecture of the project. One of us is responsible for connecting all the hardware parts and testing them for the project.
+### Current state of project
+Although some of the devices we need are still on the way, we managed to get what we mentioned above done.
+### Next week's plan
+Wait for the motor drivers, water pumps and water tubes. Try to begin combining all the parts together.
