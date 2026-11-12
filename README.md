@@ -27,7 +27,7 @@ The project also studies how multiple sensors, actuators, and user-interface com
 
 ### 3. System Block Diagram
 
-![System Block Diagram](images/System%20Block%20Diagram%20V2.jpg)
+![System Block Diagram](images/System%20Block%20Diagram%20V2.png)
 
 ### 4. Design Sketch
 
@@ -90,7 +90,7 @@ The project also studies how multiple sensors, actuators, and user-interface com
 | HRS-03 | **Liquid Dispensing:** Each liquid pump shall be capable of dispensing at least 50mL of water within 60 seconds under normal operating conditions. |
 | HRS-04 | **Weight Measurement:** The system shall incorporate a weight sensing mechanism capable of measuring the combined weight of a beverage container and its contents over a range of at least 0–500g, with an accuracy of ±5g after calibration. |
 | HRS-05 | **Temperature Measurement:** The system shall incorporate an analog temperature sensor capable of measuring liquid temperature over a range of 10°C to 40°C, with an accuracy of ±2°C compared to a reference thermometer. |
-| HRS-06 | **User Input:** The system shall provide a rotary input mechanism for navigating beverage options and a push-button input for confirming selections. The input system shall correctly detect at least 19 out of 20 rotational steps and 10 out of 10 button presses during validation testing. |
+| HRS-06 | **User Input:** The system shall incorporate a mechanical rotary encoder connected to the MCU through GPIO pins for navigating beverage options. The encoder shall provide two quadrature signals to detect clockwise and counterclockwise rotation. A push-button input shall be used to confirm selections. The input system shall correctly detect at least 19 out of 20 rotational steps in each direction and 10 out of 10 button presses during validation testing. |
 | HRS-07 | **Visual Display:** The system shall incorporate a display with a resolution of at least 128 × 160 pixels and support serial communication with the MCU. The display shall be capable of presenting beverage selections, weight measurements, temperature readings, and dispensing status. |
 | HRS-08 | **Audible Feedback:** The system shall provide an audible notification mechanism to indicate dispensing completion or system errors. The notification shall be audible from a distance of at least 0.5m in a quiet indoor environment. |
 
