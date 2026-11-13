@@ -302,13 +302,8 @@ Controls user-feedback devices such as LEDs and the buzzer. It provides differen
 
 ### Next week's plan
 
-#### Software
+- Wait for the motor drivers, water pumps and water tubes. Try to begin combining all the parts together.
 
-
-#### Devices
-Wait for the motor drivers, water pumps and water tubes. Try to begin combining all the parts together.
-
-#### Stucture
 - Build the enclosure: Cut the cardboard panels and assemble them with the wooden base to complete the physical structure. Check component fit, access, and tubing clearance during assembly.
 
 - Develop the weighing platform: Finalize the cup platform, mount the load cell, and complete its initial setup. Tare and calibrate the sensor so its output corresponds to a known weight, then test the assembled platform.
