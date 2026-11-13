@@ -132,6 +132,7 @@ We completed the BOM and ordered the required components from DigiKey. We also a
 ![Block Diagram](images/MyBrew_Workflow_v2.png)
 
 #### Source and Header files and structures
+```text
 Firmware/
 ├── Lib/
 │   ├── ST7735.c
@@ -167,7 +168,7 @@ Firmware/
 │   └── test_Temperature.c
 │
 └── main.c
-
+```
 
 #### Separate device
 
