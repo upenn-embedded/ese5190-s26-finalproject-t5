@@ -231,6 +231,7 @@ Test was conducted by blinking LEDS according to different event:
 
 ![Rotary encoder LED test setup photo](images/rotary_encoder_test.jpg)
 
+
 #### Software
 
 ##### `main.c`
@@ -286,5 +287,32 @@ Reads the milk temperature sensor through the ADC, converts the raw value into d
 Controls user-feedback devices such as LEDs and the buzzer. It provides different light and sound patterns for system startup, user confirmation, dispensing progress, completion, warnings, and errors.
 
 
+#### Dimensioned Layout and Enclosure Plan
+
+- Mechanical architecture: Developed the overall enclosure framework and established the proposed positions of the bottles, pumps, electronics, user interface, dispensing nozzle, and cup. Created assembly and dimensioned layout drawings to guide component placement and fabrication.
+
+- Materials and fabrication: Defined a preliminary enclosure size and selected a wooden base with hard cardboard for the structural panels. The current plan is to assemble the cardboard enclosure using a hot-glue gun. Mounting holes and component-specific clearances will be finalized after measuring the actual hardware.
+
+- Load-cell integration: Designed a cup-support arrangement that places the cup above the load cell while allowing the sensor to respond to its weight. Perfboard and FR4 fiberglass sheet are candidate materials for the weighing platform; their fit and measurement performance will be tested when the load cell arrives.
+
+- Internal routing: Planned three independent fluid paths from the bottles through their respective pumps to the manifold and dispensing nozzle. Also mapped the power-supply and signal-wire routes, with space for maintenance and separate routing for 12 V pump power and low-voltage control signals.
+
+![Dimensioned Layout](images/DimensionedLayout.jpg)
+![Enclosure Plan](images/EnclosurePlan.jpg)
+
 ### Next week's plan
-Wait for the motor drivers and water pumps. Try to begin combining all the parts together.
+
+#### Software
+
+
+#### Devices
+Wait for the motor drivers, water pumps and water tubes. Try to begin combining all the parts together.
+
+#### Stucture
+- Build the enclosure: Cut the cardboard panels and assemble them with the wooden base to complete the physical structure. Check component fit, access, and tubing clearance during assembly.
+
+- Develop the weighing platform: Finalize the cup platform, mount the load cell, and complete its initial setup. Tare and calibrate the sensor so its output corresponds to a known weight, then test the assembled platform.
+
+- Implement code by module: Develop and test the pump control, user interface, temperature sensing, and weight measurement functions separately.
+
+- Integrate and debug: Review the complete hardware and software architecture for missing connections or design conflicts. Combine the modules, test the full dispensing workflow, and debug issues found during integration.
