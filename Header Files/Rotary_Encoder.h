@@ -1,0 +1,21 @@
+#ifndef ROTARY_ENCODER_H
+#define ROTARY_ENCODER_H
+
+// Hardware-only input events. The driver does not know anything about
+// coffee, milk, water, quantities, menus, or LED behavior.
+typedef enum {
+    ROTARY_EVENT_NONE = 0,
+    ROTARY_EVENT_DIRECTION_A,  // CLK falling edge, DT high (default mapping)
+    ROTARY_EVENT_DIRECTION_B,  // CLK falling edge, DT low
+    ROTARY_EVENT_PRESS         // SW high -> low; only once per press
+} rotary_event_t;
+
+// ATmega328PB: CLK=PD2, DT=PD3, SW=PD4.
+// Configure inputs with internal pull-ups and capture initial pin states.
+void rotary_encoder_init(void);
+
+// Nonblocking: call repeatedly in main's input/settings state.
+// Returns one input event or NONE. No software debouncing.
+rotary_event_t rotary_encoder_poll(void);
+
+#endif
