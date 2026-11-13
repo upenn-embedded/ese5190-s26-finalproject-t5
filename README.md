@@ -124,7 +124,78 @@ The demonstration will be conducted indoors with a stable table and a power supp
 
 ### Last week's progress
 We finished our BOM file and ordered the necessary parts and devices on Digikey for our group. Then we assigned the tasks and responsibilities for each team member. One of us is reponsible for designing the software architecture of the project. One of us is reponsible for building the hardware architecture of the project. One of us is responsible for connecting all the hardware parts and testing them for the project.
+
+### Current state of project
+
+#### Source and Header files and structures
+
+
+
+#### Separate device
+
+2.2.1. Load cell + HX711
+
+[Datasheet of HX711](https://community.infineon.com/gfawx74859/attachments/gfawx74859/CodeExamples/546/7/HX711_v0_0_B.pdf)
+
+![Load cell + HX711 connection diagram](images/hx711.png)
+
+**Connection:** DT → GPIO, SCK → GPIO, VCC → 5V
+
+**How to read data:** First set SCK to LOW to activate HX711. When data is ready, HX711 pulls DT to LOW. Then MCU sends a 24 cycle clock signal to SCK to read the 24-bit data, with 3 more bits of data setting the gain for the next conversion.
+
+![HX711 serial timing diagram](images/hx711_timing.png)
+
+**Code implementation:** use non-blocking polling. When DT is low, start ADC reading.
+
+Example code in Main loop:
+
+```c
+HX711\_init();
+while (1){
+    // Check whether HX711 data is ready
+    if (!(HX711\_DT\_PIN \& (1 << HX711\_DT\_BIT)))
+        HX711\_read(\&HX711\_Value);
+}
+```
+
+2.2.2. LCD Screen (ST7735 Used in LAB 4)
+
+The user sets the recipe of each liquid using a rotary encoder. Press the center button of the rotary encoder to agree with the amount of each liquid. The system will switch between each liquid recipe from left to right, rotationally.
+
+When finishing all settings, press SW to start the Brew. The progress bar will fill with color from left to right gradually, indicating the brew process.
+
+When finished brewing, the pattern “Brew” is replaced by “Take your coffee”, and the system will initialize when the load cell detects an obvious weight change.
+
+**Sample display pattern:**
+
+![LCD interface sketch](images/lcd_scketch.png)
+
+![ST7735 LCD photo while brewing](images/lcd_Demo1.jpg)
+
+![ST7735 LCD photo after brewing](images/lcd_Demo2.jpg)
+
+2.2.3. Rotary Encoder
+
+![Rotary encoder pinout diagram](images/rotary_encoder_pin.png)
+
+CLK, DT, SW are connected to GPIO pins of MCU. At the falling edge of CLK, if DT is HIGH, it’s rotating clockwise; if DT is LOW, it’s rotating counterclockwise.
+
+The result of the rotary encoder is detected by rotary\_encoder.c file by calling:
+
+```c
+event = rotary\_encoder\_poll();
+```
+
+where events can be “NONE, CW, CCW, PRESS”. In the “main” function, continuously call “event = rotary\_encoder\_poll()” and process the result according to our system logic until a break signal is detected such as a “Brew” button.
+
+Test was conducted by blinking LEDS according to different event:
+
+![Rotary encoder LED test setup photo](images/rotary_encoder_test.jpg)
+
+
+
 ### Current state of project
 Although some of the devices we need are still on the way, we managed to get what we mentioned above done.
+
 ### Next week's plan
 Wait for the motor drivers, water pumps and water tubes. Try to begin combining all the parts together.
