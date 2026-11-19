@@ -123,13 +123,52 @@ The demonstration will be conducted indoors with a stable table and a power supp
 ## Sprint Review #1
 
 ### Last week's progress
-We finished our BOM file and ordered the necessary parts and devices on Digikey for our group. Then we assigned the tasks and responsibilities for each team member. One of us is reponsible for designing the software architecture of the project. One of us is reponsible for building the hardware architecture of the project. One of us is responsible for connecting all the hardware parts and testing them for the project.
+We completed the BOM and ordered the required components from DigiKey. We also assigned responsibilities to each team member for software architecture, hardware design, assembly, and testing. On the software side, we designed the overall system workflow and modular software architecture. We implemented the basic HX711 load-cell driver, rotary encoder input module, and test code. We also completed the initial ST7735 LCD interface, which displays the selected water, coffee, and milk amounts, total weight, milk temperature, brewing progress, and current system status.
 
 ### Current state of project
 
+
+#### Block Diagram
+![Block Diagram](images/MyBrew_Workflow_v2.png)
+
 #### Source and Header files and structures
-
-
+```text
+Firmware/
+├── Lib/
+│   ├── ST7735.c
+│   ├── ST7735.h
+│   ├── LCD_GFX.c
+│   ├── LCD_GFX.h
+│   └── ASCII_LUT.h
+│
+├── Source Files/
+│   ├── Coffee_Machine.c
+│   ├── HX711.c
+│   ├── Rotary_Encoder.c
+│   ├── LCD.c
+│   ├── Pump.c
+│   ├── Temperature.c
+│   └── Feedback.c
+│
+├── Header Files/
+│   ├── Coffee_Machine.h
+│   ├── HX711.h
+│   ├── Rotary_Encoder.h
+│   ├── LCD.h
+│   ├── Pump.h
+│   ├── Temperature.h
+│   ├── Feedback.h
+│   └── Config.h
+│
+├── Test Files/
+│   ├── test_HX711.c
+│   ├── test_Rotary_Encoder.c
+│   ├── test_LCD.c
+│   ├── test_Pump.c
+│   └── test_Temperature.c
+│
+└── main.c
+```
 
 #### Separate device
 
@@ -193,9 +232,82 @@ Test was conducted by blinking LEDS according to different event:
 ![Rotary encoder LED test setup photo](images/rotary_encoder_test.jpg)
 
 
+#### Software
 
-### Current state of project
-Although some of the devices we need are still on the way, we managed to get what we mentioned above done.
+##### `main.c`
+
+The entry point of the firmware. It initializes all hardware modules and repeatedly calls `CoffeeMachine_Update()` to run the coffee machine workflow.
+
+```c
+int main(void)
+{
+    HX711_Init();
+    RotaryEncoder_Init();
+    LCD_Init();
+    Pump_Init();
+    Temperature_Init();
+    Feedback_Init();
+    CoffeeMachine_Init();
+
+    while (1)
+    {
+        CoffeeMachine_Update();
+    }
+
+    return 0;
+}
+```
+
+##### `Coffee_Machine.c`
+
+Contains the main workflow and system state machine. It controls the sequence from cup detection and recipe selection to validation, dispensing, and completion. It also handles state transitions and stops the process if an unsafe condition occurs.
+
+##### `HX711.c`
+
+Reads raw data from the HX711 load-cell amplifier and converts it into weight values. It also performs calibration, filtering, weight-stability detection, tare operations, and cup-presence detection.
+
+##### `Rotary_Encoder.c`
+
+Reads the rotary encoder rotation and push button. It determines the rotation direction, performs button debouncing, and converts user actions into recipe adjustment, menu navigation, and confirmation events.
+
+##### `LCD.c`
+
+Controls the information shown on the LCD using functions provided by the ST7735 and LCD graphics libraries. It displays ingredient amounts, milk temperature, total weight, dispensing progress, system status, and error messages.
+
+##### `Pump.c`
+
+Controls the coffee, milk, and water pumps. It starts and stops each pump according to commands from `Coffee_Machine.c`, ensures that only the required pump is running, and supports the emergency shutdown of all pumps.
+
+##### `Temperature.c`
+
+Reads the milk temperature sensor through the ADC, converts the raw value into degrees Celsius, and filters unstable readings. It determines whether the milk temperature is within the permitted range before dispensing begins.
+
+##### `Feedback.c`
+
+Controls user-feedback devices such as LEDs and the buzzer. It provides different light and sound patterns for system startup, user confirmation, dispensing progress, completion, warnings, and errors.
+
+
+#### Dimensioned Layout and Enclosure Plan
+
+- Mechanical architecture: Developed the overall enclosure framework and established the proposed positions of the bottles, pumps, electronics, user interface, dispensing nozzle, and cup. Created assembly and dimensioned layout drawings to guide component placement and fabrication.
+
+- Materials and fabrication: Defined a preliminary enclosure size and selected a wooden base with hard cardboard for the structural panels. The current plan is to assemble the cardboard enclosure using a hot-glue gun. Mounting holes and component-specific clearances will be finalized after measuring the actual hardware.
+
+- Load-cell integration: Designed a cup-support arrangement that places the cup above the load cell while allowing the sensor to respond to its weight. Perfboard and FR4 fiberglass sheet are candidate materials for the weighing platform; their fit and measurement performance will be tested when the load cell arrives.
+
+- Internal routing: Planned three independent fluid paths from the bottles through their respective pumps to the manifold and dispensing nozzle. Also mapped the power-supply and signal-wire routes, with space for maintenance and separate routing for 12 V pump power and low-voltage control signals.
+
+![Dimensioned Layout](images/DimensionedLayout.jpg)
+![Enclosure Plan](images/EnclosurePlan.jpg)
 
 ### Next week's plan
-Wait for the motor drivers, water pumps and water tubes. Try to begin combining all the parts together.
+
+- Wait for the motor drivers, water pumps and water tubes. Try to begin combining all the parts together.
+
+- Build the enclosure: Cut the cardboard panels and assemble them with the wooden base to complete the physical structure. Check component fit, access, and tubing clearance during assembly.
+
+- Develop the weighing platform: Finalize the cup platform, mount the load cell, and complete its initial setup. Tare and calibrate the sensor so its output corresponds to a known weight, then test the assembled platform.
+
+- Implement code by module: Develop and test the pump control, user interface, temperature sensing, and weight measurement functions separately.
+
+- Integrate and debug: Review the complete hardware and software architecture for missing connections or design conflicts. Combine the modules, test the full dispensing workflow, and debug issues found during integration.
