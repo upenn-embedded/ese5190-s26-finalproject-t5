@@ -146,6 +146,7 @@ Firmware/
 │   ├── HX711.c
 │   ├── Rotary_Encoder.c
 │   ├── LCD.c
+│   ├── Joystick.c
 │   ├── Pump.c
 │   ├── Temperature.c
 │   └── Feedback.c
@@ -155,6 +156,7 @@ Firmware/
 │   ├── HX711.h
 │   ├── Rotary_Encoder.h
 │   ├── LCD.h
+│   ├── Joystick.h
 │   ├── Pump.h
 │   ├── Temperature.h
 │   ├── Feedback.h
@@ -287,5 +289,42 @@ Reads the milk temperature sensor through the ADC, converts the raw value into d
 Controls user-feedback devices such as LEDs and the buzzer. It provides different light and sound patterns for system startup, user confirmation, dispensing progress, completion, warnings, and errors.
 
 
+#### Dimensioned Layout and Enclosure Plan
+
+- Mechanical architecture: Developed the overall enclosure framework and established the proposed positions of the bottles, pumps, electronics, user interface, dispensing nozzle, and cup. Created assembly and dimensioned layout drawings to guide component placement and fabrication.
+
+- Materials and fabrication: Defined a preliminary enclosure size and selected a wooden base with hard cardboard for the structural panels. The current plan is to assemble the cardboard enclosure using a hot-glue gun. Mounting holes and component-specific clearances will be finalized after measuring the actual hardware.
+
+- Load-cell integration: Designed a cup-support arrangement that places the cup above the load cell while allowing the sensor to respond to its weight. Perfboard and FR4 fiberglass sheet are candidate materials for the weighing platform; their fit and measurement performance will be tested when the load cell arrives.
+
+- Internal routing: Planned three independent fluid paths from the bottles through their respective pumps to the manifold and dispensing nozzle. Also mapped the power-supply and signal-wire routes, with space for maintenance and separate routing for 12 V pump power and low-voltage control signals.
+
+![Dimensioned Layout](images/DimensionedLayout.jpg)
+![Enclosure Plan](images/EnclosurePlan.jpg)
+
 ### Next week's plan
-Wait for the motor drivers and water pumps. Try to begin combining all the parts together.
+
+- Wait for the motor drivers, water pumps and water tubes. Try to begin combining all the parts together.
+
+- Build the enclosure: Cut the cardboard panels and assemble them with the wooden base to complete the physical structure. Check component fit, access, and tubing clearance during assembly.
+
+- Develop the weighing platform: Finalize the cup platform, mount the load cell, and complete its initial setup. Tare and calibrate the sensor so its output corresponds to a known weight, then test the assembled platform.
+
+- Implement code by module: Develop and test the pump control, user interface, temperature sensing, and weight measurement functions separately.
+
+- Integrate and debug: Review the complete hardware and software architecture for missing connections or design conflicts. Combine the modules, test the full dispensing workflow, and debug issues found during integration.
+
+
+## Sprint Review #2
+
+### Last week's progress
+Last week, we completed the system workflow diagram and defined a modular firmware structure containing separate library, source, header, and test files. We assigned clear responsibilities to the main control program, coffee-machine state machine, HX711 weight measurement, rotary encoder and joystick input, LCD interface, pump control, temperature sensing, and feedback modules.
+
+We implemented and documented the basic HX711 communication process, including its GPIO connections, data-ready detection, 24-bit data reading, and gain-selection clock pulses. We also tested the rotary encoder and verified its rotation and push-button events using LEDs. For the user interface, we connected and tested the ST7735 LCD, created a recipe display for water, coffee, and milk amounts, and added total weight, milk temperature, brewing status, and progress information. The joystick was integrated for navigating between screen items, while the rotary encoder was used to adjust and confirm ingredient values. Color-coded borders indicate the selected, editing, and confirmed states.
+
+On the mechanical side, we developed the enclosure layout and determined the proposed positions of the liquid containers, pumps, electronics, LCD, dispensing nozzle, and cup. We selected a wooden base and cardboard panels for the initial prototype, designed a cup platform for the load cell, and planned three independent liquid paths and separate routing for pump power and low-voltage control signals.
+
+### Current state of project
+
+
+### Next week's plan

@@ -1,4 +1,4 @@
-#include "coffee_ui.h"
+#include "LCD.h"
 #include "LCD_GFX.h"
 #include "ST7735.h"
 
@@ -26,6 +26,9 @@ static CoffeeUIData s_old;
 static uint8_t s_has_old = 0;
 static uint8_t s_initialized = 0;
 static uint8_t s_old_pct = 255;
+
+static void ui_draw_menu_frames(
+    const CoffeeUIData *data);
 
 static uint32_t ui_recipe_total(const CoffeeUIData *d)
 {
@@ -205,27 +208,201 @@ void CoffeeUI_Init(void)
 void CoffeeUI_Update(const CoffeeUIData *data)
 {
     uint8_t pct;
-    if (data == 0) return;
-    if (!s_initialized) CoffeeUI_Init();
+    uint8_t menu_changed;
+    uint8_t stage_changed;
+
+    if (data == 0) {
+        return;
+    }
+
+    if (!s_initialized) {
+        CoffeeUI_Init();
+    }
 
     pct = ui_progress_percent(data);
+
+    stage_changed =
+        !s_has_old ||
+        data->stage != s_old.stage;
+
+    menu_changed =
+        !s_has_old ||
+        data->selected_item != s_old.selected_item ||
+        data->confirmed_mask != s_old.confirmed_mask ||
+        data->editing != s_old.editing ||
+        stage_changed;
+
     if (pct != s_old_pct) {
         ui_draw_progress(pct);
         s_old_pct = pct;
     }
-    if (!s_has_old || data->water_g != s_old.water_g)
+
+    if (!s_has_old ||
+        data->water_g != s_old.water_g) {
         ui_draw_mass(0, data->water_g);
-    if (!s_has_old || data->coffee_g != s_old.coffee_g)
+    }
+
+    if (!s_has_old ||
+        data->coffee_g != s_old.coffee_g) {
         ui_draw_mass(1, data->coffee_g);
-    if (!s_has_old || data->milk_g != s_old.milk_g)
+    }
+
+    if (!s_has_old ||
+        data->milk_g != s_old.milk_g) {
         ui_draw_mass(2, data->milk_g);
-    if (!s_has_old || ui_recipe_total(data) != ui_recipe_total(&s_old))
+    }
+
+    if (!s_has_old ||
+        ui_recipe_total(data) !=
+        ui_recipe_total(&s_old)) {
         ui_draw_total(ui_recipe_total(data));
-    if (!s_has_old || data->milk_temp_f10 != s_old.milk_temp_f10)
-        ui_draw_temperature(data->milk_temp_f10);
-    if (!s_has_old || data->stage != s_old.stage)
+    }
+
+    if (!s_has_old ||
+        data->milk_temp_f10 !=
+        s_old.milk_temp_f10) {
+        ui_draw_temperature(
+            data->milk_temp_f10
+        );
+    }
+
+    if (stage_changed) {
         ui_draw_status(data->stage);
+    }
+
+    /*
+     * Draw menu frames after the status box because
+     * ui_draw_status() redraws the Brew border.
+     */
+    if (menu_changed) {
+        ui_draw_menu_frames(data);
+    }
 
     s_old = *data;
-    s_has_old = 1;
+    s_has_old = 1U;
+}
+
+static void ui_draw_frame(
+    uint8_t x0,
+    uint8_t y0,
+    uint8_t x1,
+    uint8_t y1,
+    uint16_t color)
+{
+    /* Top border */
+    LCD_drawBlock(x0, y0, x1, y0, color);
+
+    /* Bottom border */
+    LCD_drawBlock(x0, y1, x1, y1, color);
+
+    /* Left border */
+    LCD_drawBlock(x0, y0, x0, y1, color);
+
+    /* Right border */
+    LCD_drawBlock(x1, y0, x1, y1, color);
+}
+
+static uint8_t ui_confirmation_bit(CoffeeUIItem item)
+{
+    switch (item) {
+        case COFFEE_ITEM_WATER:
+            return COFFEE_CONFIRMED_WATER;
+
+        case COFFEE_ITEM_COFFEE:
+            return COFFEE_CONFIRMED_COFFEE;
+
+        case COFFEE_ITEM_MILK:
+            return COFFEE_CONFIRMED_MILK;
+
+        case COFFEE_ITEM_BREW:
+        default:
+            return 0U;
+    }
+}
+
+static uint16_t ui_item_color(
+    const CoffeeUIData *data,
+    CoffeeUIItem item)
+{
+    /*
+     * Yellow means the selected value is being edited.
+     */
+    if ((data->selected_item == item) &&
+        data->editing) {
+        return UI_YELLOW;
+    }
+
+    /*
+     * Cyan means the item is selected but is not
+     * currently being edited.
+     */
+    if (data->selected_item == item) {
+        return UI_CYAN;
+    }
+
+    /*
+     * Green means the recipe value has been confirmed.
+     */
+    if (data->confirmed_mask &
+        ui_confirmation_bit(item)) {
+        return UI_GREEN;
+    }
+
+    /*
+     * Gray means the item is not selected or confirmed.
+     */
+    return UI_DIVIDER;
+}
+
+static void ui_draw_menu_frames(
+    const CoffeeUIData *data)
+{
+    /*
+     * Water frame
+     */
+    ui_draw_frame(
+        4,
+        40,
+        52,
+        65,
+        ui_item_color(data, COFFEE_ITEM_WATER)
+    );
+
+    /*
+     * Coffee frame
+     */
+    ui_draw_frame(
+        54,
+        40,
+        106,
+        65,
+        ui_item_color(data, COFFEE_ITEM_COFFEE)
+    );
+
+    /*
+     * Milk frame
+     */
+    ui_draw_frame(
+        108,
+        40,
+        157,
+        65,
+        ui_item_color(data, COFFEE_ITEM_MILK)
+    );
+
+    /*
+     * Brew frame is used as a selectable button only
+     * during recipe configuration.
+     */
+    if (data->stage == COFFEE_CONFIGURE) {
+        ui_draw_frame(
+            6,
+            102,
+            153,
+            125,
+            data->selected_item == COFFEE_ITEM_BREW
+                ? UI_CYAN
+                : UI_DIVIDER
+        );
+    }
 }
