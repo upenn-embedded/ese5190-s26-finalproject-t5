@@ -326,5 +326,51 @@ On the mechanical side, we developed the enclosure layout and determined the pro
 
 ### Current state of project
 
+#### Software
+
+##### `main.c`
+
+The entry point of the firmware. It initializes all hardware modules and repeatedly calls `CoffeeMachine_Update()` to run the coffee machine workflow.
+
+```c
+int main(void)
+{
+    HX711_Init();
+    RotaryEncoder_Init();
+    Joystick_init();
+    LCD_Init();
+    Pump_Init();
+    Temperature_Init();
+    Feedback_Init();
+    CoffeeMachine_Init();
+
+    while (1)
+    {
+        CoffeeMachine_Update();
+    }
+
+    return 0;
+}
+```
+##### Coffee_Machine.c
+Contains the main workflow and system state machine. It controls the sequence from cup detection and recipe selection to validation, dispensing, and completion. It also handles state transitions and stops the process if an unsafe condition occurs.
+##### LCD.c
+Controls the information shown on the LCD using the functions provided by the ST7735 and LCD graphics libraries. It displays ingredient amounts, milk temperature, total weight, dispensing progress, system status, and error messages.
+##### Joystick.c
+Reads the joystick’s horizontal and vertical analog signals through the ADC and converts them into UP, DOWN, LEFT, RIGHT, or NONE events. It uses threshold and center-reset logic to prevent repeated movements while the joystick is held in one direction.
+
+The current coffee machine prototype provides an interactive recipe-selection interface. The joystick allows the user to navigate between water, coffee, milk, and the Brew option. A blue border indicates the currently selected item, a yellow border indicates that an ingredient amount is being edited, and a green border indicates that the value has been confirmed. The LCD also displays the ingredient amounts, total weight, milk temperature, and brewing progress. After confirming the recipe, the user can select Brew to begin preparation.
+
+##### LCD User Interface Test
+
+The LCD displays the selected recipe, ingredient amounts, total weight, milk temperature, and brewing progress. The joystick is used to navigate between Water, Coffee, Milk, and Brew.
+
+- Blue border: currently selected
+- Yellow border: currently being edited
+- Green border: confirmed
+
+![LCD recipe interface](images/LCD_01.png)
+![LCD recipe interface](images/LCD_02.png)
+![LCD recipe interface](images/LCD_03.png)
 
 ### Next week's plan
