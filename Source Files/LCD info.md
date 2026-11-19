@@ -35,17 +35,17 @@ typedef struct {
     uint16_t water_g;
     uint16_t coffee_g;
     uint16_t milk_g;
-    int16_t milk_temp_f10;
+    int16_t milk_temp_c;
     uint16_t dispensed_g;
     uint16_t target_g;
 } CoffeeUIData;
 ```
 
-温度字段以华氏度 ×10 存储，例如 `1425` 表示 `142.5F`；使用整数是为了避免 AVR 浮点格式化开销。`total` 不需要独立字段，LCD 模块会计算三种配料之和（用 32 位整数防溢出）。
+温度字段直接存储整数摄氏度，例如 `25` 表示 `25C`；main 中将整数摄氏温度赋给 `milk_temp_c`，无需乘以 10，也不显示小数；使用整数是为了避免 AVR 浮点格式化开销。`total` 不需要独立字段，LCD 模块会计算三种配料之和（用 32 位整数防溢出）。
 
 ## 演示步骤
 
-- 等待放杯：0g，显示 `Place the Cup`；温度 72.0F -> 73.5F。
+- 等待放杯：0g，显示 `Place the Cup`；温度 25C -> 26C。
 - 配方设置：从 0g 依次更新水 120g、咖啡 18g、牛奶 70g，总计 208g；显示 `Brew`。
 - 调配过程：当前重量从 0g 变化到 225g，目标 208g（包含 0%、部分进度、100% 和超过 100% 的情况）；显示 `Brewing`，温度同步变化。
 - 异常输入：目标重量暂时变成 0g，进度条安全显示 0%，不会除以 0。

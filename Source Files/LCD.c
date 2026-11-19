@@ -1,4 +1,5 @@
 #include "LCD.h"
+#include "LCD.h"
 #include "LCD_GFX.h"
 #include "ST7735.h"
 
@@ -50,16 +51,12 @@ static void ui_centered(uint8_t center_x, uint8_t y,
                         const char *str, uint16_t fg, uint16_t bg)
 {
     uint8_t width = (uint8_t)(strlen(str) * 6u);
-    uint8_t x = (width < center_x * 2u)
-              ? (uint8_t)(center_x - width / 2u)
-              : 0u;
+    uint8_t x = (width < center_x * 2u) ? (uint8_t)(center_x - width / 2u) : 0u;
     LCD_drawString(x, y, str, fg, bg);
 }
 
 /*
- * Portable unsigned decimal conversion. Unlike utoa()/ultoa(), this does
- * not rely on AVR-libc-specific declarations. The output buffer needs at
- * least 11 bytes for a general uint32_t (10 digits + terminating NUL).
+ * number to string
  */
 static void ui_u32_to_decimal(uint32_t value, char *buf)
 {
@@ -83,19 +80,17 @@ static void ui_mass_string(uint16_t grams, char *buf)
     strcat(buf, "g");
 }
 
-static void ui_temperature_string(int16_t f10, char *buf)
+static void ui_temperature_string(int16_t celsius, char *buf)
 {
-    int32_t v = f10;
+    int32_t v = celsius;
     char *p = buf;
     if (v < 0) {
         *p++ = '-';
         v = -v;
     }
-    ui_u32_to_decimal((uint32_t)(v / 10), p);
+    ui_u32_to_decimal((uint32_t)v, p);
     p += strlen(p);
-    *p++ = '.';
-    *p++ = (char)('0' + (v % 10));
-    *p++ = 'F';
+    *p++ = 'C';
     *p = '\0';
 }
 
@@ -140,10 +135,10 @@ static void ui_draw_total(uint32_t total_g)
     LCD_drawString(65, 74, buf, UI_TEXT, UI_BG);
 }
 
-static void ui_draw_temperature(int16_t f10)
+static void ui_draw_temperature(int16_t celsius)
 {
     char buf[14];
-    ui_temperature_string(f10, buf);
+    ui_temperature_string(celsius, buf);
     LCD_drawBlock(78, 86, 154, 96, UI_BG);
     LCD_drawString(80, 88, buf, UI_TEXT, UI_BG);
 }

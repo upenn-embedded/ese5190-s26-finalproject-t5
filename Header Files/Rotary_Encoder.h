@@ -5,8 +5,8 @@
 // coffee, milk, water, quantities, menus, or LED behavior.
 typedef enum {
     ROTARY_EVENT_NONE = 0,
-    ROTARY_EVENT_DIRECTION_A,  // CLK falling edge, DT high (default mapping)
-    ROTARY_EVENT_DIRECTION_B,  // CLK falling edge, DT low
+    ROTARY_EVENT_CW,          // Clockwise: CLK falling edge, DT high (default)
+    ROTARY_EVENT_CCW,         // Counterclockwise: CLK falling edge, DT low (default)
     ROTARY_EVENT_PRESS         // SW high -> low; only once per press
 } rotary_event_t;
 

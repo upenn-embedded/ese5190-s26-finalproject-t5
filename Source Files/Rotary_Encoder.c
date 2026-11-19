@@ -1,4 +1,4 @@
-#include "rotary_encoder.h"
+#include "Rotary_Encoder.h"
 #include <avr/io.h>
 #include <stdint.h>
 
@@ -6,10 +6,11 @@
 #define ENCODER_DT_PIN   PD3
 #define ENCODER_SW_PIN   PD4
 
-// Swap direction labels if the physical direction is reversed:
-// 1: DT high at CLK falling edge => DIRECTION_A
-// 0: DT low  at CLK falling edge => DIRECTION_A
-#define DIRECTION_A_WHEN_DT_HIGH 1
+// KY-040 datasheet, pp. 3 and 5: CLK=A, DT=B; A leads B for CW.
+// At a CLK falling edge: DT high => CW; DT low => CCW.
+// https://www.handsontec.com/dataspecs/module/Rotary%20Encoder.pdf
+// Set to 0 only if the actual module/wiring reverses this mapping.
+#define CW_WHEN_DT_HIGH 1
 
 static uint8_t previous_clk;
 static uint8_t previous_sw;
@@ -43,9 +44,9 @@ rotary_event_t rotary_encoder_poll(void)
     }
     // Common KY-040 approach: one CLK falling edge represents one step.
     else if (previous_clk && !clk) {
-        const uint8_t direction_a = DIRECTION_A_WHEN_DT_HIGH ? dt : !dt;
-        event = direction_a ? ROTARY_EVENT_DIRECTION_A
-                            : ROTARY_EVENT_DIRECTION_B;
+        const uint8_t clockwise = CW_WHEN_DT_HIGH ? dt : !dt;
+        event = clockwise ? ROTARY_EVENT_CW
+                            : ROTARY_EVENT_CCW;
     }
 
     previous_clk = clk;
