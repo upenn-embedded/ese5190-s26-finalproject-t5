@@ -5,30 +5,21 @@
 #include <stdint.h>
 #include <avr/io.h>
 
-/* ATmega328PB Xplained Mini wiring:
- * HX711 DT/DOUT -> PD2
- * HX711 SCK     -> PD3
- * HX711 GND     -> MCU GND
- * Change the macros below if different GPIO pins are used.
- */
-#define HX711_DT_DDR     DDRD
-#define HX711_DT_PORT    PORTD
-#define HX711_DT_PIN     PIND
-#define HX711_DT_BIT     PD2
+/* ATmega328PB: HX711 DOUT -> PD2, SCK -> PD3, common GND. */
+#define HX711_DT_DDR       DDRD
+#define HX711_DT_PORT      PORTD
+#define HX711_DT_PIN       PIND
+#define HX711_DT_BIT       PD2
+#define HX711_SCK_DDR      DDRD
+#define HX711_SCK_PORT     PORTD
+#define HX711_SCK_BIT      PD3
 
-#define HX711_SCK_DDR    DDRD
-#define HX711_SCK_PORT   PORTD
-#define HX711_SCK_BIT    PD3
-
-/* Extra SCK pulses after the 24 data bits:
- * 1: Channel A, gain 128 (25 pulses total)
- * 2: Channel B, gain 32  (26 pulses total)
- * 3: Channel A, gain 64  (27 pulses total)
- */
+/* Extra pulses: 1 = A/128, 2 = B/32, 3 = A/64. */
 #define HX711_GAIN_CLOCKS  1
 
 void HX711_init(void);
 bool HX711_is_ready(void);
+/* Nonblocking: false means no sample (or NULL); *value is unchanged. */
 bool HX711_read(int32_t *value);
 
 #endif /* HX711_H */
