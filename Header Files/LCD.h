@@ -16,7 +16,7 @@ typedef struct {
     uint16_t water_g;
     uint16_t coffee_g;
     uint16_t milk_g;
-    int16_t milk_temp_f10;   /* e.g. 1425 = 142.5 degrees Fahrenheit */
+    int16_t milk_temp_c;   /* Integer degrees Celsius: e.g. 25 = 25C */
     uint16_t dispensed_g;    /* actual cumulative dispensed mass, for BREWING */
     uint16_t target_g;       /* planned total mass, for BREWING */
 } CoffeeUIData;
