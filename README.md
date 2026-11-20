@@ -373,6 +373,47 @@ The LCD displays the selected recipe, ingredient amounts, total weight, milk tem
 ![LCD recipe interface](images/LCD_02.png)
 ![LCD recipe interface](images/LCD_03.png)
 
+#### Hardware
+
+USB C PD Sink
+
+![USB C PD Sink](images/12V_input.png)
+![USB C PD Sink](images/12V_scope.jpg)
+
+12V to 5V Buck
+
+![12V to 5V Buck](images/5V_buck.png)
+![12V to 5V Buck](images/5V_scope.jpg)
+
+Analog Temperature Sensor 9700-E
+
+![Temperature Sensor](images/Temp_sensor.png)
+![Temperature Sensor](images/Temp_curve.png)
+
+
+### MCP9700 Temperature Sensor Calibration
+
+Based on the MCP9700 datasheet, the output voltage increases linearly with temperature at approximately 10 mV/°C. In the temperature range of 0°C to 25°C, the output voltage increases from 0.50 V to 0.75 V.
+
+Using these two points, the linear relationship is:
+
+$$
+V_{out} = 0.01T + 0.5
+$$
+
+Rearranging the equation, the temperature can be calculated from the measured voltage:
+
+$$
+T = 100V_{out} - 50
+$$
+
+where:
+- **T** is the temperature in °C.
+- **Vout** is the sensor output voltage in V.
+
+This equation is used to convert the voltage measured by the ADC into an estimated ambient temperature.
+
+
 #### Mechanical Structure and Assembly
 
 **1. Enclosure Fabrication and Structural Support**
