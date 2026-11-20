@@ -1,4 +1,5 @@
 /* Standalone joystick usage example; build as the only main().
+ * Use Joystick.c, not the alternative Joystick_test.c.
  * Add the existing Lab UART uart.c/uart.h to the test project.
  * UART: 9600 baud, 8 data bits, no parity, 2 stop bits.
  */
@@ -13,19 +14,29 @@
 
 int main(void)
 {
-    JoystickData stick;
     uart_init();
     printf("Keep joystick centered during startup.\r\n");
     joystick_init();
-    printf("X: -1=left, +1=right; Y: -1=up, +1=down; 0=center.\r\n");
+    printf("Move and return to center: one direction event per movement.\r\n");
 
     while (1) {
-        if (joystick_read(&stick)) 
-        {
-            printf("X=%u Y=%u Xdir=%d Ydir=%d\r\n",
-                   (unsigned)stick.x_raw, (unsigned)stick.y_raw,
-                   (int)stick.x_direction, (int)stick.y_direction);
+        joystick_event_t event = joystick_poll();
+        switch (event) {
+        case JOYSTICK_LEFT:
+            printf("LEFT\r\n");
+            break;
+        case JOYSTICK_RIGHT:
+            printf("RIGHT\r\n");
+            break;
+        case JOYSTICK_UP:
+            printf("UP\r\n");
+            break;
+        case JOYSTICK_DOWN:
+            printf("DOWN\r\n");
+            break;
+        default:
+            break;
         }
-        _delay_ms(100);
+        _delay_ms(10);
     }
 }

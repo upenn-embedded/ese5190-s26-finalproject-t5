@@ -5,13 +5,13 @@
 #include "Joystick.h"
 #include <util/delay.h>
 
-#define JOYSTICK_X_INVERT   0  /* Set to 1 if moving right lowers x_raw. */
+#define JOYSTICK_X_INVERT   1  /* Set to 1 if moving right lowers x_raw. */
 #define JOYSTICK_Y_INVERT   1  /* Lab 4: moving up increases y_raw. */
 #define JOYSTICK_DEADZONE   100
 #define JOYSTICK_RELEASE    60 /* Smaller return threshold prevents chatter. */
 
 static int16_t x_center = 512, y_center = 512;
-static int8_t x_direction = 0, y_direction = 0;
+static joystick_event_t pending_event = JOYSTICK_NONE;
 
 static uint16_t adc_convert(void)
 {
@@ -27,12 +27,27 @@ static uint16_t read_axis(uint8_t channel)
     return adc_convert();
 }
 
-static int8_t axis_direction(int16_t offset, int8_t previous)
+static joystick_event_t update_event(int16_t dx, int16_t dy)
 {
-    if (offset < -JOYSTICK_DEADZONE) return -1;
-    if (offset > JOYSTICK_DEADZONE) return 1;
-    if (offset >= -JOYSTICK_RELEASE && offset <= JOYSTICK_RELEASE) return 0;
-    return previous;
+    int16_t x_distance = dx < 0 ? -dx : dx;
+    int16_t y_distance = dy < 0 ? -dy : dy;
+
+    if (pending_event != JOYSTICK_NONE) {
+        if (x_distance <= JOYSTICK_RELEASE && y_distance <= JOYSTICK_RELEASE) {
+            joystick_event_t event = pending_event;
+            pending_event = JOYSTICK_NONE;
+            return event;
+        }
+    } else if (x_distance > JOYSTICK_DEADZONE || y_distance > JOYSTICK_DEADZONE) {
+        /* Latch one direction for this entire movement. */
+        if (x_distance >= y_distance) {
+            pending_event = dx < 0 ? JOYSTICK_LEFT : JOYSTICK_RIGHT;
+        } else {
+            pending_event = dy < 0 ? JOYSTICK_UP : JOYSTICK_DOWN;
+        }
+    }
+
+    return JOYSTICK_NONE;
 }
 
 void joystick_init(void)
@@ -63,23 +78,15 @@ void joystick_init(void)
     /* Same fallback as Lab 4 if an axis is held near an endpoint at boot. */
     if (x_center < 256 || x_center > 768) x_center = 512;
     if (y_center < 256 || y_center > 768) y_center = 512;
-    x_direction = y_direction = 0;
+    pending_event = JOYSTICK_NONE;
 }
 
-bool joystick_read(JoystickData *data)
+joystick_event_t joystick_poll(void)
 {
-    if (!data) return false;
-
-    data->x_raw = read_axis(JOYSTICK_X_CHANNEL);
-    data->y_raw = read_axis(JOYSTICK_Y_CHANNEL);
-    int16_t dx = (int16_t)data->x_raw - x_center;
-    int16_t dy = (int16_t)data->y_raw - y_center;
+    int16_t dx = (int16_t)read_axis(JOYSTICK_X_CHANNEL) - x_center;
+    int16_t dy = (int16_t)read_axis(JOYSTICK_Y_CHANNEL) - y_center;
     if (JOYSTICK_X_INVERT) dx = -dx;
     if (JOYSTICK_Y_INVERT) dy = -dy;
 
-    x_direction = axis_direction(dx, x_direction);
-    y_direction = axis_direction(dy, y_direction);
-    data->x_direction = x_direction;
-    data->y_direction = y_direction;
-    return true;
+    return update_event(dx, dy);
 }

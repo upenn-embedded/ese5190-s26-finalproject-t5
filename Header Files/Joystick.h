@@ -1,7 +1,6 @@
 #ifndef JOYSTICK_H
 #define JOYSTICK_H
 
-#include <stdbool.h>
 #include <stdint.h>
 #include <avr/io.h>
 
@@ -29,12 +28,13 @@
 #define JOYSTICK_Y_DIDR     DIDR0
 #define JOYSTICK_Y_DID_BIT  ADC0D
 
-typedef struct {
-    uint16_t x_raw;       /* 10-bit ADC result: 0 to 1023. */
-    uint16_t y_raw;       /* X and Y are sampled sequentially. */
-    int8_t x_direction;  /* -1 = left, 0 = center, +1 = right. */
-    int8_t y_direction;  /* -1 = up,   0 = center, +1 = down. */
-} JoystickData;
+typedef enum {
+    JOYSTICK_NONE = 0,
+    JOYSTICK_LEFT,
+    JOYSTICK_RIGHT,
+    JOYSTICK_UP,
+    JOYSTICK_DOWN
+} joystick_event_t;
 
 /* Configure ADC and average 32 readings per axis to learn the center.
  * Keep the joystick released during initialization (about 80 ms).
@@ -44,12 +44,13 @@ typedef struct {
  */
 void joystick_init(void);
 
-/* Read both axes and their current directions, including diagonal input.
- * Call after joystick_init(). Blocks briefly for ADC conversions.
- * Returns false for NULL; otherwise writes *data and returns true.
- * Directions are held values, not one-shot events. See inversion settings
- * in Joystick.c if the physical mounting reverses an axis.
+/* Call repeatedly after joystick_init(); blocks briefly for ADC conversions.
+ * Record the first direction, then emit it ONCE when both axes return to
+ * center. Holding or changing direction before returning emits NONE.
+ * Diagonal input selects the larger offset (X wins an exact tie).
+ * See inversion settings in Joystick.c if mounting reverses an axis.
+ * Build with Joystick.c, not the alternative Joystick_test.c.
  */
-bool joystick_read(JoystickData *data);
+joystick_event_t joystick_poll(void);
 
 #endif /* JOYSTICK_H */

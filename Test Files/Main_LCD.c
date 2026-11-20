@@ -10,7 +10,7 @@ int main(void)
 
     /* 1. Initialize the display and draw the fixed layout. */
     lcd_init();
-    LCD_brightness(220);             /* Backlight: 0 to 255. */
+    LCD_brightness(220);             /* Backlight: 0 = off, nonzero = on. */
     CoffeeUI_Init();
 
     /* 2. Fill in the values to display. Examples below. */

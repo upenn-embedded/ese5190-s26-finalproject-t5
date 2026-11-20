@@ -25,7 +25,7 @@
 #define LCD_MOSI		PORTB3
 #define LCD_SCK			PORTB5
 
-//LCD_LITE must be connected to pin 6 of Arduino Uno for PWM to change brightness (Otherwise, connect to 5V supply)
+// LITE -> PD6 / D6. Use steady GPIO; PWM caused display artifacts in testing.
 #define LCD_LITE_PORT	PORTD
 #define LCD_LITE_DDR	DDRD
 #define LCD_LITE		PORTD6
@@ -112,6 +112,7 @@ void SPI_ControllerTx(uint8_t data);
 void SPI_ControllerTx_stream(uint8_t stream);
 void SPI_ControllerTx_16bit(uint16_t data);
 void SPI_ControllerTx_16bit_stream(uint16_t data);
+// 0 turns the backlight off; 1..255 turns it fully on. PWM dimming is disabled.
 void LCD_brightness(uint8_t intensity);
 void LCD_rotate(uint8_t r);
 

@@ -36,10 +36,10 @@ static void lcd_pin_init(void)
 	LCD_DDR |= (1<<LCD_DC)|(1<<LCD_RST)|(1<<LCD_TFT_CS)|(1<<LCD_MOSI)|(1<<LCD_SCK);	//Set up output pins
 	LCD_LITE_DDR |= (1<<LCD_LITE);	//Set up output pins
 
-	//Setup PWM for LCD Backlight
-	TCCR0A |= (1<<COM0A1)|(1<<WGM01)|(1<<WGM00);	//Fast PWM: clear OC0A on match, set at bottom
-	TCCR0B |= (1<<CS02);	//clk/1024/256=244Hz
-	OCR0A = 127;	//Set starting PWM value
+	// PWM on LITE caused white screens / colored bands on the tested setup.
+	// Disconnect OC0A and keep the backlight continuously on using GPIO.
+	TCCR0A &= (uint8_t)~((1<<COM0A1)|(1<<COM0A0));
+	set(LCD_LITE_PORT, LCD_LITE);
 
 	//Enable LCD by setting RST high
 	_delay_ms(50);
@@ -53,8 +53,8 @@ static void lcd_pin_init(void)
 *****************************************************************************/
 static void SPI_Controller_Init(void)
 {
-	SPCR0 = (1<<SPE) | (1<<MSTR);		//Enable SPI, Master, set clock rate fck/64
-	SPSR0 = (1<<SPI2X);										//SPI 2X speed
+	SPCR0 = (1<<SPE) | (1<<MSTR);		//SPI master, mode 0
+	SPSR0 = (1<<SPI2X);				//fck/2: 8 MHz with a 16 MHz CPU
 }
 
 
@@ -169,7 +169,7 @@ void lcd_init(void)
 		0x2E, 0x2E, 0x37, 0x3F, 0x00, 0x00, 0x02, 0x10, 0, // Negative Gamma
 		ST7735_NORON, 0, 10,	//Normal display on
 		ST7735_DISPON, 0, 100,            // Set display on
-		ST7735_MADCTL, 1, MADCTL_MX | MADCTL_MV | MADCTL_RGB, 10		//Default to rotation 3
+		ST7735_MADCTL, 1, MADCTL_MY | MADCTL_MV | MADCTL_RGB, 10		//Rotation 1: landscape, flipped 180 degrees
 	};
 
 	sendCommands(ST7735_cmds, 22);
@@ -233,12 +233,13 @@ void LCD_setAddr(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1)
 
 /**************************************************************************//**
 * @fn			void LCD_brightness(uint8_t intensity)
-* @brief		Changes the intensity of the LCD screen (max = 255)
+* @brief		Backlight on/off: 0 = off, 1..255 = continuously on (no PWM)
 * @note
 *****************************************************************************/
 void LCD_brightness(uint8_t intensity)
 {
-	OCR0A = intensity;	//Set PWM value
+	if (intensity) set(LCD_LITE_PORT, LCD_LITE);
+	else clear(LCD_LITE_PORT, LCD_LITE);
 }
 
 /**************************************************************************//**

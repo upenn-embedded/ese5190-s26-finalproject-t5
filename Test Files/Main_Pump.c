@@ -2,6 +2,7 @@
  * include path. This file must be the only main() in the test project.
  */
 #include "Pump.h"
+#include <util/delay.h>
 
 int main(void)
 {
@@ -15,8 +16,15 @@ int main(void)
 
     pump_init();
     pump_set_mask(motor_mask);
-
+    delay(500);
     while (1) {
-        /* GPIO outputs hold their levels; selected motors stay on. */
+        pump_set_mask(PUMP_1);
+        delay(500);
+        pump_set_mask(PUMP_2);
+        delay(500);
+        pump_set_mask(PUMP_3);
+        delay(500);
+        pump_set_mask(PUMP_NONE);
+        delay(500);
     }
 }
