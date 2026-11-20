@@ -373,4 +373,22 @@ The LCD displays the selected recipe, ingredient amounts, total weight, milk tem
 ![LCD recipe interface](images/LCD_02.png)
 ![LCD recipe interface](images/LCD_03.png)
 
+#### Mechanical Structure and Assembly
+
+**1. Enclosure Fabrication and Structural Support**
+
+We used corrugated cardboard to fabricate the main enclosure, internal partitions, and supporting structures. The panels were measured and cut to accommodate the pumps, electronic components, and tubing while maintaining structural stability.
+
+**2. Internal Wiring and Component Securing**
+
+We organized the internal wiring based on the positions of the MCU, breadboard, and motor drivers. Hot glue was applied to secure the wires inside the enclosure, reducing movement and preventing interference with other components.
+
+**3. Load Cell Mounting and Reinforced Weighing Platform**
+
+We designed a mounting structure for the strain-gauge load cell using reinforced cardboard supports at different heights on both ends. Multiple cardboard layers were laminated with alternating corrugation directions to improve rigidity. One end was fixed to an elevated base, while the cup side used a smaller spacer and a larger reinforced cardboard panel extending toward the fixed end to form the weighing platform.
+
+![structure](images/structure_wiring.jpg)
+![structure](images/structure_pump.jpg)
+![structure](images/structure_LoadCell.jpg)
+
 ### Next week's plan
