@@ -431,5 +431,22 @@ We designed a mounting structure for the strain-gauge load cell using reinforced
 ![structure](images/structure_wiring.jpg)
 ![structure](images/structure_pump.jpg)
 ![structure](images/structure_LoadCell.jpg)
+![structure](images/structure_user.jpg)
 
 ### Next week's plan
+
+**1. Pump Testing and Optimization**
+
+Continue testing and adjusting the pumps to achieve stable liquid flow and more accurate dispensing. Check the tubing connections and improve the consistency of the dispensed amount.
+
+**2. Load Cell Calibration**
+
+Calibrate the load cell using known weights to improve measurement accuracy and stability. Test its ability to provide reliable real-time weight feedback during dispensing.
+
+**3. Firmware Integration and Debugging**
+
+Integrate the existing firmware modules and perform system-level debugging. Focus on communication between modules, weight-based automatic pump control, and safety stop functions.
+
+**4. Mechanical Assembly and Enclosure**
+
+Continue building and reinforcing the cardboard enclosure, securing components, and organizing internal wiring and tubing. After completing the major module tests, finish the initial assembly of the coffee machine.
