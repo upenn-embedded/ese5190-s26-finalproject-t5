@@ -1,0 +1,12 @@
+MYBREW MINIMAL LCD TEST
+SOFTWARE SPI, NO PWM, PUMPS OFF
+LCD pins HIGH=2F LOW=00 expected 2F/00
+LCD init sent
+BACKLIGHT: three blinks
+RED
+GREEN
+BLUE
+LCD pins HIGH=2F LOW=00 expected 2F/00
+LCD init sent
+BACKLIGHT: three blinks
+
