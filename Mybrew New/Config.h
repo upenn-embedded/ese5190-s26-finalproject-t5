@@ -7,12 +7,12 @@
 
 /* Units: grams, raw HX711 counts, or milliseconds as indicated. */
 #define UART_BAUD_RATE             9600UL
-#define SCALE_COUNTS_PER_GRAM      (-900L)   /* MUST calibrate for your load cell */
+#define SCALE_COUNTS_PER_GRAM      (-413L)   /* MUST calibrate for your load cell */
 #define SCALE_AVERAGE_SAMPLES      8U
-#define SCALE_TARE_SPAN_COUNTS     1800L     /* 2 g at the current calibration */
+#define SCALE_TARE_SPAN_COUNTS     500L     /* 2 g at the current calibration */
 #define SCALE_TIMEOUT_MS           1000UL
 #define TARE_TIMEOUT_MS            5000UL
-#define CUP_MIN_WEIGHT_G           3U
+#define CUP_MIN_WEIGHT_G           2U
 #define CUP_CONFIRM_SAMPLES        3U
 #define CUP_REMOVE_SAMPLES         2U
 
