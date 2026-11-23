@@ -1,5 +1,4 @@
 #include "LCD.h"
-#include "LCD.h"
 #include "LCD_GFX.h"
 #include "ST7735.h"
 
@@ -17,6 +16,7 @@
 #define UI_CYAN       0x05FBu
 #define UI_YELLOW     0xFD20u
 #define UI_GREEN      0x46E8u
+#define UI_RED        0xF800u
 
 #define BAR_X  8
 #define BAR_Y  19
@@ -80,17 +80,21 @@ static void ui_mass_string(uint16_t grams, char *buf)
     strcat(buf, "g");
 }
 
-static void ui_temperature_string(int16_t celsius, char *buf)
+static void ui_temperature_string(int16_t f10, char *buf)
 {
-    int32_t v = celsius;
+    int32_t v = f10;
     char *p = buf;
+
     if (v < 0) {
         *p++ = '-';
         v = -v;
     }
-    ui_u32_to_decimal((uint32_t)v, p);
+
+    ui_u32_to_decimal((uint32_t)(v / 10), p);
     p += strlen(p);
-    *p++ = 'C';
+    *p++ = '.';
+    *p++ = (char)('0' + (v % 10));
+    *p++ = 'F';
     *p = '\0';
 }
 
@@ -135,28 +139,36 @@ static void ui_draw_total(uint32_t total_g)
     LCD_drawString(65, 74, buf, UI_TEXT, UI_BG);
 }
 
-static void ui_draw_temperature(int16_t celsius)
+static void ui_draw_temperature(int16_t f10)
 {
     char buf[14];
-    ui_temperature_string(celsius, buf);
+    ui_temperature_string(f10, buf);
     LCD_drawBlock(78, 86, 154, 96, UI_BG);
     LCD_drawString(80, 88, buf, UI_TEXT, UI_BG);
 }
 
-static void ui_draw_status(CoffeeStage stage)
+static void ui_draw_status(CoffeeStage stage, const char *custom)
 {
     const char *message;
     uint16_t border;
     uint16_t fill = UI_PANEL;
 
     switch (stage) {
+        case COFFEE_TARE:
+            message = "Zeroing empty scale";
+            border = UI_YELLOW;
+            break;
         case COFFEE_WAIT_CUP:
             message = "Place the Cup";
             border = UI_YELLOW;
             break;
         case COFFEE_CONFIGURE:
-            message = "Brew";
+            message = "Select recipe";
             border = UI_CYAN;
+            break;
+        case COFFEE_BASELINE:
+            message = "Measuring cup";
+            border = UI_YELLOW;
             break;
         case COFFEE_BREWING:
             message = "Brewing";
@@ -166,10 +178,18 @@ static void ui_draw_status(CoffeeStage stage)
             message = "Take your cup";
             border = UI_GREEN;
             break;
+        case COFFEE_ERROR:
+            message = "Stopped";
+            border = UI_RED;
+            break;
         default:
             message = "Unknown state";
             border = UI_MUTED;
             break;
+    }
+
+    if (custom != 0) {
+        message = custom;
     }
 
     LCD_drawBlock(6, 102, 153, 125, border);
@@ -205,6 +225,7 @@ void CoffeeUI_Update(const CoffeeUIData *data)
     uint8_t pct;
     uint8_t menu_changed;
     uint8_t stage_changed;
+    uint8_t message_changed;
 
     if (data == 0) {
         return;
@@ -219,6 +240,10 @@ void CoffeeUI_Update(const CoffeeUIData *data)
     stage_changed =
         !s_has_old ||
         data->stage != s_old.stage;
+
+    message_changed =
+        !s_has_old ||
+        data->message != s_old.message;
 
     menu_changed =
         !s_has_old ||
@@ -261,8 +286,8 @@ void CoffeeUI_Update(const CoffeeUIData *data)
         );
     }
 
-    if (stage_changed) {
-        ui_draw_status(data->stage);
+    if (stage_changed || message_changed) {
+        ui_draw_status(data->stage, data->message);
     }
 
     /*

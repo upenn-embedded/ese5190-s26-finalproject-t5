@@ -189,6 +189,11 @@ int main(void)
         case COFFEE_READY:
             if (elapsed >= 2UL * TICKS_PER_SECOND) reset_cycle();
             break;
+        default:
+            /* This legacy UI-only test does not simulate the new
+             * TARE, BASELINE, or ERROR hardware states. */
+            reset_cycle();
+            break;
         }
     }
 }

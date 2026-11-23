@@ -8,10 +8,13 @@
  * ========================================================= */
 
 typedef enum {
-    COFFEE_WAIT_CUP = 0,
+    COFFEE_TARE = 0,
+    COFFEE_WAIT_CUP,
     COFFEE_CONFIGURE,
+    COFFEE_BASELINE,
     COFFEE_BREWING,
-    COFFEE_READY
+    COFFEE_READY,
+    COFFEE_ERROR
 } CoffeeStage;
 
 /* =========================================================
@@ -66,6 +69,12 @@ typedef struct {
      */
     uint16_t dispensed_g;
     uint16_t target_g;
+
+    /*
+     * Optional short status or error message. The string must remain
+     * valid until the next CoffeeUI_Update() call.
+     */
+    const char *message;
 
     /*
      * Item currently selected using the joystick.

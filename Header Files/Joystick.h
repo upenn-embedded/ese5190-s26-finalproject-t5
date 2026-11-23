@@ -2,31 +2,13 @@
 #define JOYSTICK_H
 
 #include <stdint.h>
-#include <avr/io.h>
+#include "Pins.h"
 
 /* ATmega328PB Xplained Mini, 16 MHz:
  * VRy -> PC0 / A0 / ADC0 (same as Lab 4).
  * VRx -> PC1 / A1 / ADC1 (new second axis).
  * VCC -> board VCC (5 V in Lab 4), GND -> board GND. SW is unused.
  */
-
-/* Pin assignment: temporary defaults, edit here when allocating pins.
- * Use ADC-capable pins. GPIO bit, ADC channel and digital-disable bit
- * must all refer to the same physical pin for each axis.
- */
-#define JOYSTICK_X_DDR      DDRC
-#define JOYSTICK_X_PORT     PORTC
-#define JOYSTICK_X_BIT      PC1     // to be defined
-#define JOYSTICK_X_CHANNEL  1
-#define JOYSTICK_X_DIDR     DIDR0
-#define JOYSTICK_X_DID_BIT  ADC1D
-
-#define JOYSTICK_Y_DDR      DDRC
-#define JOYSTICK_Y_PORT     PORTC
-#define JOYSTICK_Y_BIT      PC0     // to be defined
-#define JOYSTICK_Y_CHANNEL  0
-#define JOYSTICK_Y_DIDR     DIDR0
-#define JOYSTICK_Y_DID_BIT  ADC0D
 
 typedef enum {
     JOYSTICK_NONE = 0,

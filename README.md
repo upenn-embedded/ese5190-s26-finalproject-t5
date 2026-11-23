@@ -450,3 +450,73 @@ Integrate the existing firmware modules and perform system-level debugging. Focu
 **4. Mechanical Assembly and Enclosure**
 
 Continue building and reinforcing the cardboard enclosure, securing components, and organizing internal wiring and tubing. After completing the major module tests, finish the initial assembly of the coffee machine.
+
+
+## MVP Demo
+### System Overview and Hardware
+
+```text
+                 ATmega328PB
+       ┌──────────────┼──────────────┐
+       │              │              │
+ User Inputs        Sensors        Outputs
+ Joystick           Load Cell      ST7735 LCD
+ Rotary Encoder     + HX711        Three Pump Drivers
+                    Ultrasonic     UART Diagnostics
+                                       │
+                            Water / Coffee / Milk Pumps
+
+12 V Input → Pumps
+12 V Input → Buck Converter → 5 V Electronics
+```
+The user places a cup on the load-cell platform, selects water, coffee, and milk amounts using the joystick and rotary encoder, and starts the recipe from the LCD interface. Three independently controlled pumps deliver the liquids, while the load cell provides closed-loop weight feedback. The current cardboard enclosure integrates the LCD, controls, ultrasonic sensor, weighing platform, pumps, reservoirs, and tubing into one functional prototype.
+
+### MVP Demonstration
+
+https://drive.google.com/file/d/1JulB1HW5NU4jTy3iSpVLSv-WCfqOUu3s/view?usp=sharing
+
+Our video demonstrates one complete brewing cycle. The system begins with an empty-scale prompt, detects the cup, allows the user to configure a recipe, and starts the pump. The LCD shows the poured weight and progress in real time. When the measured increase reaches the set amount, the pump stops and the display reaches 100%. Removing the cup returns the machine to its initial state.
+
+This confirms that cup detection, recipe configuration, weight measurement, pump control, LCD feedback, and automatic reset work together on the physical prototype. The video validates one water-pump cycle; the coffee and milk pumps still require equivalent end-to-end testing.
+
+
+### Firmware Implementation
+
+During startup, the user confirms that the platform is empty, and the system averages eight stable HX711 samples to establish the zero point. Cup detection is primarily based on weight. The ultrasonic sensor is supplementary and can speed up cup confirmation, but an invalid ultrasonic reading cannot independently stop the machine.
+
+The joystick selects Water, Coffee, Milk, or Brew, while the rotary encoder adjusts the selected amount in 1 g increments. During brewing, only one pump operates at a time. The firmware records the starting weight for each ingredient and turns off the pump when the measured increase reaches the requested amount.
+
+Critical drivers include:
+
+- A 24-bit HX711 load-cell driver
+- Quadrature decoding and button debouncing for the rotary encoder
+- ADC-based joystick calibration and event detection
+- Timer-based ultrasonic distance measurement
+- ST7735 software-SPI display control
+- Interrupt-driven UART diagnostics
+- Safe three-channel pump control
+
+The firmware also stops all pumps if the cup is removed, the HX711 stops responding, a pump runs longer than 30 seconds, or the user cancels the operation. The latest code successfully compiles for the ATmega328PB using XC8.
+
+### SRS and HRS Progress
+
+We have achieved the main MVP software workflow. The state machine, user controls, LCD interface, weight-based dispensing, pump sequencing, and major safety shutdowns are implemented.
+
+Some requirements are only partially achieved because formal validation data is still needed. We have not yet completed the specified encoder success-rate test, repeated dispensing trials, full 0–500 g scale validation, or measured pump shutdown latency.
+
+For the hardware requirements:
+
+- The 12 V power input, load cell, rotary encoder, LCD, three pump channels, and physical enclosure are present.
+- The 128 × 160 LCD requirement is achieved.
+- The 5 V rail currently does not meet its tolerance requirement.
+- The 50 mL/60 s flow requirement has not been tested for all three pumps.
+- Scale accuracy has not been verified across the full 0–500 g range.
+- The temperature sensor and buzzer are not yet integrated into the latest firmware.
+
+### Remaining Work and Main Risk
+
+The largest remaining risk is dispensing accuracy and repeatability. HX711 sampling delay, pump inertia, tubing pressure, remaining drops, and different liquid viscosities may cause the final amount to overshoot the target.
+
+To reduce this risk, we will test each pump at several target weights using an external reference scale. We plan to repeat each test at least ten times and calculate the average error, maximum error, and variation. If the pumps consistently overshoot, we can introduce per-pump early-stop compensation or pulse the pump near the target.
+
+We also need to adjust the 5 V regulator, integrate the MCP9700 temperature sensor and buzzer, test all three liquids in one recipe, and improve the enclosure’s wiring, liquid isolation, and structural strength.
