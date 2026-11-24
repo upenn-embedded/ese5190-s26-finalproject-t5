@@ -484,7 +484,19 @@ This confirms that cup detection, recipe configuration, weight measurement, pump
 
 ### Firmware Implementation
 ![MyBrew MVP Prototype](images/MVP02.jpg)
-![MyBrew MVP Prototype](images/MVP04.jpg)
+
+**MyBrew Front Panel.** The LCD shows the ingredient quantities, dispensed weight, and brewing progress. The joystick on the right selects an ingredient, and the rotary encoder on the left adjusts its amount.
+
+`main.c` initializes the ATmega328PB and sets all pump outputs to OFF before initializing the other peripherals. It then calls `CoffeeMachine_Init()` and repeatedly runs `CoffeeMachine_Update()`. The update function reads the controls and sensors, advances the brewing state machine, and refreshes the LCD. The hardware drivers handle individual devices, while `Coffee_Machine.c` decides when each pump can run.
+
+**Tare and cup detection.** The machine starts in `COFFEE_TARE`. When the user presses the encoder with the platform empty, `update_tare()` averages eight HX711 readings to establish the zero reference (`zero_raw`). If the readings vary too much, the display asks the user to retry. The machine then enters `COFFEE_WAIT_CUP`, where `cup_on_scale()` checks for a sustained increase in weight. A nearby object detected by the ultrasonic sensor can speed up confirmation.
+
+**Recipe setup.** In `COFFEE_CONFIGURE`, `handle_joystick()` selects Water, Coffee, Milk, or Brew. `handle_encoder()` adjusts ingredient quantities in 1 g increments, with a 100 g limit for the combined recipe. Pressing the encoder on Brew confirms that a cup is present and the recipe is nonempty. The machine then averages the cup weight in `COFFEE_BASELINE` and stores it as `cup_raw`, so the displayed poured weight excludes the cup.
+
+**Closed-loop dispensing.** `start_next_pump()` runs the water, coffee, and milk pumps one at a time and skips ingredients set to 0 g. Before each pump starts, the firmware records the current scale reading as `pump_raw`. The test `positive_grams_from(pump_raw) >= target_for(pump_index)` stops the active pump when the added weight reaches that ingredient's target. For example, after dispensing 20 g of water, the coffee pump starts from a new baseline and measures only the additional coffee. Between pumps, the firmware waits at least 500 ms and uses a fresh scale reading before advancing.
+
+**Feedback and shutdown.** `CoffeeUI_Update()` displays the recipe, total poured weight, progress, and prompts, while UART logs state transitions. During brewing, an encoder press, cup removal, loss of fresh HX711 readings, or a per-pump timeout calls `fail()`. Its first action is `pump_set_mask(PUMP_NONE)`, which turns off all pumps before the machine enters `COFFEE_ERROR`. After a successful cycle, removing the cup in `COFFEE_READY` calls `new_cycle()` and returns the machine to the tare prompt.
+
 
 During startup, the user confirms that the platform is empty, and the system averages eight stable HX711 samples to establish the zero point. Cup detection is primarily based on weight. The ultrasonic sensor is supplementary and can speed up cup confirmation, but an invalid ultrasonic reading cannot independently stop the machine.
 
@@ -505,7 +517,15 @@ The firmware also stops all pumps if the cup is removed, the HX711 stops respond
 ### SRS and HRS Progress
 
 ![MyBrew MVP Prototype](images/MVP03.jpg)
+
+**Pump Driver Circuit and 12 V Power Supply.** The white breadboard in the picture contains the driver circuits for the three pump motors and the wiring that distributes 12 V power to them. The ATmega328PB sends a separate control signal to each driver, which switches 12 V power to its corresponding pump. This allows the firmware to control the water, coffee, and milk pumps independently.
+
+![MyBrew MVP Prototype](images/MVP04.jpg)
+
 ![MyBrew MVP Prototype](images/MVP05.jpg)
+
+**Internal Tubing and Wiring.** A cardboard guide holds three separate outlet tubes above the cup area. Each tube carries water, coffee, or milk from its corresponding pump into the cup. The photo also shows how the tubing and electrical wiring are routed inside the prototype.
+
 
 We have achieved the main MVP software workflow. The state machine, user controls, LCD interface, weight-based dispensing, pump sequencing, and major safety shutdowns are implemented.
 
@@ -520,10 +540,9 @@ For the hardware requirements:
 - Scale accuracy has not been verified across the full 0–500 g range.
 - The temperature sensor and buzzer are not yet integrated into the latest firmware.
 
-### Remaining Work and Main Risk
+### Remaining Work 
 
-The largest remaining risk is dispensing accuracy and repeatability. HX711 sampling delay, pump inertia, tubing pressure, remaining drops, and different liquid viscosities may cause the final amount to overshoot the target.
+The cardboard front panel can flex when the rotary encoder is pressed or the joystick is moved. This can make the controls harder to operate, and repeated use may loosen the mounts or wear down the cardboard. We plan to reinforce the mounting area with a rigid backing plate and check that both controls respond reliably after repeated use.
 
-To reduce this risk, we will test each pump at several target weights using an external reference scale. We plan to repeat each test at least ten times and calculate the average error, maximum error, and variation. If the pumps consistently overshoot, we can introduce per-pump early-stop compensation or pulse the pump near the target.
+An optional improvement is to add an ESP32 with Blynk so users can adjust recipe quantities and start a brew over Wi-Fi. We will first check whether the assembled board has enough available pins for the ESP32 connection. If the connection is feasible, remote brew commands will use the same recipe and cup-presence checks as the local controls.
 
-We also need to adjust the 5 V regulator, integrate the MCP9700 temperature sensor and buzzer, test all three liquids in one recipe, and improve the enclosure’s wiring, liquid isolation, and structural strength.
