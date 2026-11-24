@@ -473,6 +473,8 @@ The user places a cup on the load-cell platform, selects water, coffee, and milk
 
 ### MVP Demonstration
 
+![MyBrew MVP Prototype](images/MVP01.jpg)
+
 https://drive.google.com/file/d/1JulB1HW5NU4jTy3iSpVLSv-WCfqOUu3s/view?usp=sharing
 
 Our video demonstrates one complete brewing cycle. The system begins with an empty-scale prompt, detects the cup, allows the user to configure a recipe, and starts the pump. The LCD shows the poured weight and progress in real time. When the measured increase reaches the set amount, the pump stops and the display reaches 100%. Removing the cup returns the machine to its initial state.
@@ -481,6 +483,8 @@ This confirms that cup detection, recipe configuration, weight measurement, pump
 
 
 ### Firmware Implementation
+![MyBrew MVP Prototype](images/MVP02.jpg)
+![MyBrew MVP Prototype](images/MVP04.jpg)
 
 During startup, the user confirms that the platform is empty, and the system averages eight stable HX711 samples to establish the zero point. Cup detection is primarily based on weight. The ultrasonic sensor is supplementary and can speed up cup confirmation, but an invalid ultrasonic reading cannot independently stop the machine.
 
@@ -499,6 +503,9 @@ Critical drivers include:
 The firmware also stops all pumps if the cup is removed, the HX711 stops responding, a pump runs longer than 30 seconds, or the user cancels the operation. The latest code successfully compiles for the ATmega328PB using XC8.
 
 ### SRS and HRS Progress
+
+![MyBrew MVP Prototype](images/MVP03.jpg)
+![MyBrew MVP Prototype](images/MVP05.jpg)
 
 We have achieved the main MVP software workflow. The state machine, user controls, LCD interface, weight-based dispensing, pump sequencing, and major safety shutdowns are implemented.
 
