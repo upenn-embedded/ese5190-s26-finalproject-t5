@@ -531,14 +531,6 @@ We have achieved the main MVP software workflow. The state machine, user control
 
 Some requirements are only partially achieved because formal validation data is still needed. We have not yet completed the specified encoder success-rate test, repeated dispensing trials, full 0–500 g scale validation, or measured pump shutdown latency.
 
-For the hardware requirements:
-
-- The 12 V power input, load cell, rotary encoder, LCD, three pump channels, and physical enclosure are present.
-- The 128 × 160 LCD requirement is achieved.
-- The 5 V rail currently does not meet its tolerance requirement.
-- The 50 mL/60 s flow requirement has not been tested for all three pumps.
-- Scale accuracy has not been verified across the full 0–500 g range.
-- The temperature sensor and buzzer are not yet integrated into the latest firmware.
 
 ### Remaining Work 
 
