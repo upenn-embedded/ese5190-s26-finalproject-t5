@@ -7,7 +7,7 @@
 #include <string.h>
 
 #define UART_BAUD_PRESCALER (F_CPU / (16UL * UART_BAUD_RATE) - 1UL)
-static char tx_buffer[192];
+static char tx_buffer[40];
 static volatile uint8_t tx_length, tx_position;
 
 void uart_init(void)

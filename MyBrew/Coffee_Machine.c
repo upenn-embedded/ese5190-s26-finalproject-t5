@@ -1,4 +1,3 @@
-/* Integrates the actual menu handlers from Test Files/Main_UI.c. */
 #include "Config.h"
 #include "Coffee_Machine.h"
 #include "LCD.h"
@@ -8,327 +7,359 @@
 #include "Pump.h"
 #include "Ultrasonic.h"
 #include "Timebase.h"
-#include <stdbool.h>
-#include <stdio.h>
 #include "uart.h"
+#include <stdbool.h>
+#include <stdint.h>
 
-static CoffeeUIData screen;
-static uint32_t state_at, last_sample_at, sonar_at, empty_at, pump_at, settle_at;
-static int32_t raw, zero_raw, brew_raw, ingredient_raw, average_sum;
-static uint8_t average_count, near_count, far_count, ingredient;
-static bool cup_present, near_now, empty_tracking, settling;
-static uint32_t report_at;
-static uint16_t distance_mm;
-static bool have_raw;
-static uint16_t rotary_count, press_count, joystick_count;
+/* Application state. Only this file decides when a pump is allowed ON. */
+static CoffeeUIData ui;
+static uint32_t stage_at, sample_at, sonar_at, pump_at, settle_at, display_at;
+static int32_t raw, zero_raw, cup_raw, pump_raw;
+static int64_t sample_sum;
+static int32_t tare_min, tare_max;
+static uint8_t average_count, cup_count, removed_count, pump_index;
+static uint8_t near_count, far_count;
+static bool scale_ready, tare_started, settling, sonar_near;
+
+static bool expired(uint32_t now, uint32_t since, uint32_t delay)
+{
+    return (uint32_t)(now - since) >= delay;
+}
 
 static const char *stage_name(CoffeeStage stage)
 {
     switch (stage) {
-    case COFFEE_TARE: return "TARE";
-    case COFFEE_WAIT_CUP: return "WAIT_CUP";
-    case COFFEE_CONFIGURE: return "CONFIGURE";
-    case COFFEE_BASELINE: return "BASELINE";
-    case COFFEE_BREWING: return "BREWING";
-    case COFFEE_READY: return "READY";
-    case COFFEE_ERROR: return "ERROR";
-    default: return "UNKNOWN";
+    case COFFEE_TARE:      return "TARE\r\n";
+    case COFFEE_WAIT_CUP:  return "WAIT_CUP\r\n";
+    case COFFEE_CONFIGURE: return "CONFIGURE\r\n";
+    case COFFEE_BASELINE:  return "BASELINE\r\n";
+    case COFFEE_BREWING:   return "BREWING\r\n";
+    case COFFEE_READY:     return "READY\r\n";
+    case COFFEE_ERROR:     return "ERROR\r\n";
+    default:               return "UNKNOWN\r\n";
     }
 }
 
-static void report_status(void)
+static void set_stage(CoffeeStage stage, uint32_t now)
 {
-    uint32_t now = millis();
-    if (now - report_at < SERIAL_REPORT_MS) return;
-    char raw_text[12], distance_text[8], line[192];
-    if (have_raw) snprintf(raw_text, sizeof(raw_text), "%ld", (long)raw);
-    else snprintf(raw_text, sizeof(raw_text), "NA");
-    if (distance_mm) snprintf(distance_text, sizeof(distance_text), "%u", (unsigned)distance_mm);
-    else snprintf(distance_text, sizeof(distance_text), "NA");
-    snprintf(line, sizeof(line),
-             "state=%s raw=%s hx=%s distance_mm=%s rot=%u key=%u joy=%u ui=%u lcd=%u sw=%u recipe=%u/%u/%u\r\n",
-             stage_name(screen.stage), raw_text,
-             !have_raw ? "NO_DATA" : (now - last_sample_at > SCALE_TIMEOUT_MS ? "STALE" : "OK"),
-             distance_text, rotary_count, press_count, joystick_count,
-             CoffeeUI_StatusDraws(), (unsigned)CoffeeUI_LastStage(),
-             (unsigned)!!(ENCODER_INPUT & (1 << ENCODER_SW_PIN)),
-             screen.water_g, screen.coffee_g, screen.milk_g);
-    if (uart_write_line(line)) report_at = now;
+    if (ui.stage != stage) {
+        ui.stage = stage;
+        /* Debug logging must never delay the safety state machine. */
+        (void)uart_write_line(stage_name(stage));
+    }
+    ui.message = 0;
+    stage_at = now;
+    cup_count = 0;
+    removed_count = 0;
 }
 
-static void enter_stage(CoffeeStage stage)
+static void fail(const char *reason, uint32_t now)
 {
-    screen.stage = stage;
-    screen.message = 0;
-    state_at = millis();
+    pump_set_mask(PUMP_NONE);  /* This is deliberately the first operation. */
+    set_stage(COFFEE_ERROR, now);
+    ui.message = reason;
 }
-static void stop_error(const char *message)
+
+static void new_cycle(uint32_t now)
 {
     pump_set_mask(PUMP_NONE);
-    enter_stage(COFFEE_ERROR);
-    screen.message = message;
-}
-static void reset_cycle(void)
-{
-    pump_set_mask(PUMP_NONE);
-    screen = (CoffeeUIData){ .water_g = 20, .coffee_g = 10, .milk_g = 20,
-                            .selected_item = COFFEE_ITEM_WATER, .milk_temp_f10 = MILK_TEMP_F10 };
+    ui.water_g = DEFAULT_WATER_G;
+    ui.coffee_g = DEFAULT_COFFEE_G;
+    ui.milk_g = DEFAULT_MILK_G;
+    ui.target_g = 0;
+    ui.dispensed_g = 0;
+    ui.selected_item = COFFEE_ITEM_WATER;
+    tare_started = false;
     average_count = 0;
-    average_sum = 0;
-    empty_tracking = false;
-    enter_stage(COFFEE_TARE);
+    settling = false;
+    set_stage(COFFEE_TARE, now);
+    ui.message = "Empty scale + press";
 }
-static void begin_baseline(void)
+
+/* Current weight, signed, rounded toward zero. Negative indicates unloading. */
+static int32_t grams_from(int32_t baseline)
 {
-    if (!cup_present || !near_now) return;
-    pump_set_mask(PUMP_NONE);
-    average_count = 0;
-    average_sum = 0;
-    enter_stage(COFFEE_BASELINE);
+    return (raw - baseline) / SCALE_COUNTS_PER_GRAM;
 }
-static uint16_t grams_since(int32_t baseline)
+
+static bool cup_on_scale(void)
 {
-    float grams = (raw - baseline) / SCALE_COUNTS_PER_GRAM;
+    return scale_ready && grams_from(zero_raw) >= (int32_t)CUP_MIN_WEIGHT_G;
+}
+
+static uint16_t positive_grams_from(int32_t baseline)
+{
+    int32_t grams = grams_from(baseline);
     if (grams <= 0) return 0;
-    if (grams > 65535) return 65535;
-    return (uint16_t)grams;
+    return grams > 65535L ? 65535U : (uint16_t)grams;
 }
-static uint16_t ingredient_target(void)
+
+static uint16_t target_for(uint8_t index)
 {
-    if (ingredient == 0) return screen.water_g;
-    if (ingredient == 1) return screen.coffee_g;
-    if (ingredient == 2) return screen.milk_g;
+    if (index == 0) return ui.water_g;
+    if (index == 1) return ui.coffee_g;
+    if (index == 2) return ui.milk_g;
     return 0;
 }
-static void start_ingredient(void)
+
+static void start_next_pump(uint32_t now)
 {
-    while (ingredient < 3 && !ingredient_target()) ++ingredient;
-    if (ingredient >= 3) {
+    while (pump_index < 3 && target_for(pump_index) == 0) {
+        ++pump_index;
+    }
+    if (pump_index == 3) {
         pump_set_mask(PUMP_NONE);
-        enter_stage(COFFEE_READY);
+        ui.dispensed_g = positive_grams_from(cup_raw);
+        set_stage(COFFEE_READY, now);
         return;
     }
-    ingredient_raw = raw;
-    pump_at = millis();
+    pump_raw = raw;          /* Each ingredient has its own starting weight. */
+    pump_at = now;
     settling = false;
-    pump_set_mask((uint8_t)(1U << ingredient));
+    pump_set_mask((uint8_t)(1U << pump_index));
 }
 
-static void handle_joystick(joystick_event_t event)
+static void scan_sonar(void)
 {
-    switch (event) {
-    case JOYSTICK_LEFT:
-        if (screen.selected_item > COFFEE_ITEM_WATER &&
-            screen.selected_item < COFFEE_ITEM_BREW) {
-            screen.selected_item--;
-            screen.editing = 0;
+    uint16_t mm = ultrasonic_distance_mm();
+    if (mm == 0) return;    /* Invalid echo is UNKNOWN, not "cup missing". */
+    if (mm <= (sonar_near ? CUP_RELEASE_MM : CUP_DISTANCE_MM)) {
+        far_count = 0;
+        if (near_count < SONAR_CONFIRM_SAMPLES) ++near_count;
+        if (near_count == SONAR_CONFIRM_SAMPLES) sonar_near = true;
+    } else {
+        near_count = 0;
+        if (far_count < SONAR_CONFIRM_SAMPLES) ++far_count;
+        if (far_count == SONAR_CONFIRM_SAMPLES) sonar_near = false;
+    }
+}
+
+/* Only used after tare. One bad sample cannot remove a cup. */
+static bool cup_removed_on_sample(bool new_sample)
+{
+    if (new_sample) {
+        if (cup_on_scale()) {
+            removed_count = 0;
+        } else if (removed_count < CUP_REMOVE_SAMPLES) {
+            ++removed_count;
         }
+    }
+    return removed_count >= CUP_REMOVE_SAMPLES;
+}
+
+static void update_tare(uint32_t now, bool new_sample, rotary_event_t key)
+{
+    if (!tare_started) {
+        if (key != ROTARY_EVENT_PRESS) return;
+        if (!scale_ready || expired(now, sample_at, SCALE_TIMEOUT_MS)) {
+            fail("HX711 not responding", now);
+            return;
+        }
+        tare_started = true;
+        stage_at = now;
+        average_count = 0;
+        sample_sum = 0;
+        tare_min = INT32_MAX;
+        tare_max = INT32_MIN;
+        ui.message = "Zeroing scale...";
+        return;
+    }
+
+    if (expired(now, sample_at, SCALE_TIMEOUT_MS) ||
+        expired(now, stage_at, TARE_TIMEOUT_MS)) {
+        fail("HX711 check wiring", now);
+        return;
+    }
+    if (!new_sample) return;
+
+    sample_sum += raw;
+    if (raw < tare_min) tare_min = raw;
+    if (raw > tare_max) tare_max = raw;
+    ++average_count;
+    if (average_count < SCALE_AVERAGE_SAMPLES) return;
+
+    tare_started = false;
+    if ((int64_t)tare_max - tare_min > SCALE_TARE_SPAN_COUNTS) {
+        ui.message = "Scale moving; press";
+        return;
+    }
+    zero_raw = (int32_t)(sample_sum / SCALE_AVERAGE_SAMPLES);
+    set_stage(COFFEE_WAIT_CUP, now);
+}
+
+static void handle_joystick(joystick_event_t key)
+{
+    switch (key) {
+    case JOYSTICK_LEFT:
+        if (ui.selected_item > COFFEE_ITEM_WATER &&
+            ui.selected_item < COFFEE_ITEM_BREW) --ui.selected_item;
         break;
     case JOYSTICK_RIGHT:
-        if (screen.selected_item < COFFEE_ITEM_MILK) {
-            screen.selected_item++;
-            screen.editing = 0;
-        }
-        break;
-    case JOYSTICK_UP:
-        if (screen.selected_item == COFFEE_ITEM_BREW) {
-            screen.selected_item = COFFEE_ITEM_WATER;
-            screen.editing = 0;
-        } else {
-            screen.editing = 1;
-        }
+        if (ui.selected_item < COFFEE_ITEM_MILK) ++ui.selected_item;
         break;
     case JOYSTICK_DOWN:
-        screen.selected_item = COFFEE_ITEM_BREW;
-        screen.editing = 0;
+        ui.selected_item = COFFEE_ITEM_BREW;
+        break;
+    case JOYSTICK_UP:
+        if (ui.selected_item == COFFEE_ITEM_BREW)
+            ui.selected_item = COFFEE_ITEM_WATER;
         break;
     default:
         break;
     }
 }
 
-static void handle_encoder(rotary_event_t event)
+static void handle_encoder(rotary_event_t key, uint32_t now)
 {
-    if (event == ROTARY_EVENT_NONE) return;
-
-    if (screen.selected_item == COFFEE_ITEM_BREW) {
-        if (event == ROTARY_EVENT_PRESS) {
-            screen.target_g = screen.water_g + screen.coffee_g + screen.milk_g;
-            if (screen.target_g == 0 || screen.target_g > RECIPE_MAX_G) {
-                screen.message = "Set a nonzero recipe";
-                return;
-            }
-            screen.confirmed_mask = COFFEE_CONFIRMED_ALL;
-            screen.editing = 0;
-            screen.dispensed_g = 0;
-            begin_baseline();
+    if (ui.selected_item == COFFEE_ITEM_BREW) {
+        if (key != ROTARY_EVENT_PRESS) return;
+        ui.target_g = ui.water_g + ui.coffee_g + ui.milk_g;
+        if (ui.target_g == 0) {
+            ui.message = "Recipe is empty";
+            return;
         }
-        return; /* Rotation on Brew does nothing. */
-    }
-
-    /* Item enum order matches the confirmation bits in LCD.h. */
-    uint8_t bit = (uint8_t)(1U << screen.selected_item);
-    if (event == ROTARY_EVENT_PRESS) {
-        screen.confirmed_mask |= bit;
-        screen.editing = 0;
+        if (!cup_on_scale()) {
+            ui.message = "Put cup on scale";
+            return;
+        }
+        average_count = 0;
+        sample_sum = 0;
+        set_stage(COFFEE_BASELINE, now);
         return;
     }
 
-    uint16_t *value;
-    switch (screen.selected_item) {
-    case COFFEE_ITEM_WATER:
-        value = &screen.water_g;
-        break;
-    case COFFEE_ITEM_COFFEE:
-        value = &screen.coffee_g;
-        break;
-    case COFFEE_ITEM_MILK:
-        value = &screen.milk_g;
-        break;
-    default:
-        return;
-    }
-
-    /* All ingredients share the same capacity; each turn changes only 1 g. */
-    uint16_t total = screen.water_g + screen.coffee_g + screen.milk_g;
-    if (event == ROTARY_EVENT_CW) {
-        if (total >= RECIPE_MAX_G) return;
-        ++*value;
-    } else if (event == ROTARY_EVENT_CCW) {
-        if (*value == 0) return;
-        --*value;
-    } else {
-        return;
-    }
-    screen.confirmed_mask &= (uint8_t)~bit;
-    screen.editing = 1;
-    screen.message = 0;
+    if (key != ROTARY_EVENT_CW && key != ROTARY_EVENT_CCW) return;
+    uint16_t *value = ui.selected_item == COFFEE_ITEM_WATER  ? &ui.water_g :
+                      ui.selected_item == COFFEE_ITEM_COFFEE ? &ui.coffee_g : &ui.milk_g;
+    uint16_t total = ui.water_g + ui.coffee_g + ui.milk_g;
+    if (key == ROTARY_EVENT_CW && total < RECIPE_MAX_G) ++*value;
+    if (key == ROTARY_EVENT_CCW && *value > 0) --*value;
+    ui.message = 0;
 }
-
 
 void CoffeeMachine_Init(void)
 {
-    sonar_at = millis() - SONAR_PERIOD_MS;
-    last_sample_at = millis();
-    report_at = millis();
-    reset_cycle();
-    CoffeeUI_Update(&screen);
+    uint32_t now = millis();
+    ui.stage = COFFEE_ERROR; /* Ensure the first state is logged. */
+    sonar_at = now - SONAR_PERIOD_MS;
+    display_at = now - UI_REFRESH_MS;
+    sample_at = now;
+    scale_ready = false;
+    sonar_near = false;
+    near_count = far_count = 0;
+    new_cycle(now);
+    CoffeeUI_Init();
+    CoffeeUI_Update(&ui);
 }
 
 void CoffeeMachine_Update(void)
 {
-    rotary_event_t rotary = rotary_encoder_poll();
-    joystick_event_t joystick = joystick_poll();
-    if (rotary == ROTARY_EVENT_PRESS) ++press_count;
-    else if (rotary != ROTARY_EVENT_NONE) ++rotary_count;
-    if (joystick != JOYSTICK_NONE) ++joystick_count;
     uint32_t now = millis();
-    bool sample = HX711_read(&raw);
-    if (sample) { last_sample_at = now; have_raw = true; }
-
-    if (now - sonar_at >= SONAR_PERIOD_MS) {
+    rotary_event_t key = rotary_encoder_poll();
+    joystick_event_t joy = joystick_poll();
+    bool new_sample = HX711_read(&raw);
+    if (new_sample) {
+        sample_at = now;
+        scale_ready = true;
+    }
+    if (expired(now, sonar_at, SONAR_PERIOD_MS)) {
         sonar_at = now;
-        uint16_t mm = ultrasonic_distance_mm();
-        distance_mm = mm;
-        near_now = mm > 0 && mm <= (cup_present ? CUP_RELEASE_MM : CUP_DISTANCE_MM);
-        if (near_now) {
-            far_count = 0;
-            if (near_count < CUP_CONFIRM_SAMPLES) ++near_count;
-            if (near_count >= CUP_CONFIRM_SAMPLES) cup_present = true;
-        } else {
-            near_count = 0;
-            if (far_count < CUP_CONFIRM_SAMPLES) ++far_count;
-            if (far_count >= CUP_CONFIRM_SAMPLES) cup_present = false;
-        }
-        /* While dispensing, even one missed/too-far echo stops all pumps.
-         * Require user acknowledgement; never auto-resume a partial drink. */
-        if ((screen.stage == COFFEE_BREWING || screen.stage == COFFEE_BASELINE)
-                && !near_now) stop_error("Cup lost: remove/press");
+        scan_sonar();
     }
 
-    switch (screen.stage) {
+    /* Fail-safe: pump can never run indefinitely after the scale disconnects. */
+    if (ui.stage != COFFEE_TARE && ui.stage != COFFEE_ERROR &&
+        expired(now, sample_at, SCALE_TIMEOUT_MS)) {
+        fail("HX711 not responding", now);
+    }
+
+    switch (ui.stage) {
     case COFFEE_TARE:
-        if (near_now || cup_present) {
-            screen.message = "Remove cup to zero";
-            empty_tracking = false;
-            average_count = 0;
-            average_sum = 0;
-        } else if (far_count >= CUP_CONFIRM_SAMPLES) {
-            screen.message = 0;
-            if (!empty_tracking) { empty_at = now; empty_tracking = true; }
-            if (now - empty_at >= 1000 && sample) {
-                average_sum += raw;
-                if (++average_count >= SCALE_AVERAGE_SAMPLES) {
-                    zero_raw = average_sum / SCALE_AVERAGE_SAMPLES;
-                    enter_stage(COFFEE_WAIT_CUP);
-                }
-            }
-            if (now - empty_at > TARE_TIMEOUT_MS)
-                stop_error("HX711: check + press");
-        }
+        update_tare(now, new_sample, key);
         break;
+
     case COFFEE_WAIT_CUP:
-        if (now - last_sample_at > SCALE_TIMEOUT_MS)
-            stop_error("HX711: check + press");
-        else if (cup_present) enter_stage(COFFEE_CONFIGURE);
+        if (new_sample) {
+            if (cup_on_scale()) {
+                /* Sonar can speed confirmation up, but cannot veto weight. */
+                uint8_t required = sonar_near ? 2U : CUP_CONFIRM_SAMPLES;
+                if (++cup_count >= required)
+                    set_stage(COFFEE_CONFIGURE, now);
+            } else {
+                cup_count = 0;
+            }
+        }
         break;
+
     case COFFEE_CONFIGURE:
-        if (!cup_present) { reset_cycle(); break; }
-        if (now - last_sample_at > SCALE_TIMEOUT_MS) {
-            stop_error("HX711: check + press"); break;
+        if (cup_removed_on_sample(new_sample)) {
+            set_stage(COFFEE_WAIT_CUP, now);
+            break;
         }
-        handle_joystick(joystick);
-        handle_encoder(rotary);
+        handle_joystick(joy);
+        handle_encoder(key, now);
         break;
+
     case COFFEE_BASELINE:
-        if (rotary == ROTARY_EVENT_PRESS) {
-            stop_error("Cancelled: remove/press"); break;
+        if (key == ROTARY_EVENT_PRESS) {
+            fail("Cancelled - press reset", now);
+            break;
         }
-        if (now - last_sample_at > SCALE_TIMEOUT_MS || now - state_at > TARE_TIMEOUT_MS) {
-            stop_error("HX711: check + press"); break;
+        if (cup_removed_on_sample(new_sample)) {
+            fail("Cup removed", now);
+            break;
         }
-        /* Discard the first 500 ms after the button press, then average.
-         * This subtracts the cup AND anything already inside it. */
-        if (now - state_at >= 500 && sample) {
-            average_sum += raw - zero_raw;
-            if (++average_count >= SCALE_AVERAGE_SAMPLES) {
-                brew_raw = zero_raw + average_sum / SCALE_AVERAGE_SAMPLES;
-                ingredient = 0;
-                enter_stage(COFFEE_BREWING);
-                start_ingredient();
-            }
+        if (expired(now, stage_at, TARE_TIMEOUT_MS)) {
+            fail("Cup weight unstable", now);
+            break;
+        }
+        if (!expired(now, stage_at, BASELINE_WAIT_MS) || !new_sample) break;
+        sample_sum += raw;
+        if (++average_count == SCALE_AVERAGE_SAMPLES) {
+            cup_raw = (int32_t)(sample_sum / SCALE_AVERAGE_SAMPLES);
+            ui.dispensed_g = 0;
+            pump_index = 0;
+            set_stage(COFFEE_BREWING, now);
+            start_next_pump(now);
         }
         break;
+
     case COFFEE_BREWING:
-        if (rotary == ROTARY_EVENT_PRESS) {
-            stop_error("Cancelled: remove/press"); break;
+        if (key == ROTARY_EVENT_PRESS) {
+            fail("Cancelled - press reset", now);
+            break;
         }
-        if (now - last_sample_at > SCALE_TIMEOUT_MS) {
-            stop_error("HX711: check + press"); break;
+        if (cup_removed_on_sample(new_sample)) {
+            fail("Cup removed", now);
+            break;
         }
-        if (sample) screen.dispensed_g = grams_since(brew_raw);
+        if (new_sample) ui.dispensed_g = positive_grams_from(cup_raw);
         if (settling) {
-            /* Only start the next pump on a fresh, settled sample. */
-            if (now - settle_at >= PUMP_SETTLE_MS && sample) {
-                ++ingredient;
-                start_ingredient();
+            if (new_sample && expired(now, settle_at, PUMP_SETTLE_MS)) {
+                ++pump_index;
+                start_next_pump(now);
             }
-        } else if (sample && grams_since(ingredient_raw) >= ingredient_target()) {
+        } else if (new_sample &&
+                   positive_grams_from(pump_raw) >= target_for(pump_index)) {
             pump_set_mask(PUMP_NONE);
             settling = true;
             settle_at = now;
-        } else if (now - pump_at >= PUMP_TIMEOUT_MS) {
-            stop_error("Pump timeout: press");
+        } else if (expired(now, pump_at, PUMP_TIMEOUT_MS)) {
+            fail("Pump timeout", now);
         }
         break;
+
     case COFFEE_READY:
-        if (!cup_present) reset_cycle();
+        if (cup_removed_on_sample(new_sample)) new_cycle(now);
         break;
+
     case COFFEE_ERROR:
-        /* Remove the cup and press once to retry initialization. */
-        if (!cup_present && !near_now && rotary == ROTARY_EVENT_PRESS) reset_cycle();
+        if (key == ROTARY_EVENT_PRESS) new_cycle(now);
         break;
     }
-    CoffeeUI_Update(&screen); /* Existing renderer updates changed regions only. */
-    report_status();
+
+    if (expired(now, display_at, UI_REFRESH_MS)) {
+        display_at = now;
+        CoffeeUI_Update(&ui);   /* Only redraw changed fields. */
+    }
 }

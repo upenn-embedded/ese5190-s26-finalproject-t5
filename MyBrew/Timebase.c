@@ -7,7 +7,7 @@ static volatile uint32_t ticks;
 ISR(TIMER2_COMPA_vect) { ++ticks; }
 void timebase_init(void)
 {
-    /* Timer2 provides timekeeping; LCD uses GPIO only. No timer output pins. */
+    /* Timer2 provides the 1 ms tick. Timer0 drives the LCD backlight. */
     TCCR2A = (1 << WGM21);
     TCCR2B = (1 << CS22); /* Timer2 prescaler 64. */
     OCR2A = F_CPU / 64UL / 1000UL - 1;

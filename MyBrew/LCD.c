@@ -1,420 +1,198 @@
 #include "LCD.h"
 #include "LCD_GFX.h"
 #include "ST7735.h"
-
 #include <stdint.h>
+#include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
-#include "Timebase.h"
 
-/* RGB565 palette. The module expects the existing 160 x 128 landscape setup. */
-#define UI_BG         0x0843u  /* navy */
-#define UI_PANEL      0x10C5u
-#define UI_TEXT       0xFFFFu
-#define UI_MUTED      0xB596u
-#define UI_DIVIDER    0x39A7u
-#define UI_BAR_EMPTY  0x2105u
-#define UI_BAR_FILL   0x05FBu  /* cyan */
-#define UI_CYAN       0x05FBu
-#define UI_YELLOW     0xFD20u
-#define UI_GREEN      0x46E8u
+/* 160 x 128 ST7735. Every drawing region has one clear owner. */
+#define BG       0x0843u
+#define PANEL    0x10C5u
+#define TEXT     0xFFFFu
+#define MUTED    0xB596u
+#define DIM      0x39A7u
+#define UI_CYAN  0x05FBu
+#define UI_YELLOW 0xFD20u
+#define UI_GREEN 0x46E8u
+#define BAR_BG   0x2105u
 
-#define BAR_X  8
-#define BAR_Y  19
-#define BAR_W  144
-#define BAR_H  7
+#define BAR_X 8
+#define BAR_Y 18
+#define BAR_W 144
+#define BAR_H 7
+#define STATUS_CHARS 24
 
-static CoffeeUIData s_old;
-static uint8_t s_has_old = 0;
-static uint8_t s_initialized = 0;
-static uint8_t s_old_pct = 255;
-static uint32_t s_status_at;
-static uint16_t s_status_draws;
+static CoffeeUIData previous;
+static uint8_t initialized, have_previous;
+static uint8_t old_percent;
 
-uint16_t CoffeeUI_StatusDraws(void) { return s_status_draws; }
-uint8_t CoffeeUI_LastStage(void) { return s_has_old ? (uint8_t)s_old.stage : 255; }
-
-static void ui_draw_menu_frames(
-    const CoffeeUIData *data);
-
-static uint32_t ui_recipe_total(const CoffeeUIData *d)
+static void border(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1, uint16_t color)
 {
-    return (uint32_t)d->water_g + d->coffee_g + d->milk_g;
+    LCD_drawBlock(x0, y0, x1, y0, color);
+    LCD_drawBlock(x0, y1, x1, y1, color);
+    LCD_drawBlock(x0, y0, x0, y1, color);
+    LCD_drawBlock(x1, y0, x1, y1, color);
 }
 
-static uint8_t ui_progress_percent(const CoffeeUIData *d)
+static void centered(uint8_t center, uint8_t y, const char *label,
+                     uint16_t foreground, uint16_t background)
 {
-    if (d->stage == COFFEE_READY) return 100;
-    if (d->stage != COFFEE_BREWING || d->target_g == 0) return 0;
-    if (d->dispensed_g >= d->target_g) return 100;
-
-    /* Wider arithmetic prevents overflow at large mass values. */
-    return (uint8_t)(((uint32_t)d->dispensed_g * 100u) / d->target_g);
+    uint16_t width = (uint16_t)strlen(label) * 6u;
+    uint8_t left = width < (uint16_t)center * 2u ?
+                   (uint8_t)(center - width / 2u) : 0;
+    LCD_drawString(left, y, label, foreground, background);
 }
 
-/* 6 pixels per character in the existing ASCII font. */
-static void ui_centered(uint8_t center_x, uint8_t y,
-                        const char *str, uint16_t fg, uint16_t bg)
+static uint16_t recipe_total(const CoffeeUIData *ui)
 {
-    uint8_t width = (uint8_t)(strlen(str) * 6u);
-    uint8_t x = (width < center_x * 2u) ? (uint8_t)(center_x - width / 2u) : 0u;
-    LCD_drawString(x, y, str, fg, bg);
+    return ui->water_g + ui->coffee_g + ui->milk_g;
 }
 
-/*
- * number to string
- */
-static void ui_u32_to_decimal(uint32_t value, char *buf)
+static uint8_t percent(const CoffeeUIData *ui)
 {
-    char reverse[10];
-    uint8_t n = 0;
+    if (ui->stage == COFFEE_READY) return 100;
+    if (ui->stage != COFFEE_BREWING || ui->target_g == 0) return 0;
+    if (ui->dispensed_g >= ui->target_g) return 100;
+    return (uint8_t)(((uint32_t)ui->dispensed_g * 100u) / ui->target_g);
+}
 
-    do {
-        reverse[n++] = (char)('0' + (value % 10u));
-        value /= 10u;
-    } while (value != 0u);
+static void draw_progress(uint8_t pct)
+{
+    uint8_t previous_fill = old_percent == 255 ? 0 :
+                            (uint8_t)((uint16_t)BAR_W * old_percent / 100u);
+    uint8_t fill = (uint8_t)((uint16_t)BAR_W * pct / 100u);
+    char label[6];
 
-    while (n != 0u) {
-        *buf++ = reverse[--n];
+    /* Change only the portion whose color actually changed. */
+    if (fill > previous_fill) {
+        LCD_drawBlock(BAR_X + previous_fill, BAR_Y,
+                      BAR_X + fill - 1, BAR_Y + BAR_H - 1, UI_CYAN);
+    } else if (fill < previous_fill) {
+        LCD_drawBlock(BAR_X + fill, BAR_Y,
+                      BAR_X + previous_fill - 1, BAR_Y + BAR_H - 1, BAR_BG);
     }
-    *buf = '\0';
+    snprintf(label, sizeof(label), "%u%%", (unsigned)pct);
+    LCD_drawBlock(122, 3, 154, 12, BG);
+    LCD_drawString((uint8_t)(154u - strlen(label) * 6u), 4, label, TEXT, BG);
+    old_percent = pct;
 }
 
-static void ui_mass_string(uint16_t grams, char *buf)
+static void draw_mass(uint8_t index, uint16_t grams)
 {
-    ui_u32_to_decimal(grams, buf);
-    strcat(buf, "g");
-}
-
-static void ui_draw_progress(uint8_t percent)
-{
-    char label[6]; /* "100%" plus NUL. */
-    uint8_t fill = (uint8_t)(((uint16_t)BAR_W * percent) / 100u);
-
-    LCD_drawBlock(BAR_X, BAR_Y, BAR_X + BAR_W - 1,
-                  BAR_Y + BAR_H - 1, UI_BAR_EMPTY);
-    if (fill > 0) {
-        LCD_drawBlock(BAR_X, BAR_Y, BAR_X + fill - 1,
-                      BAR_Y + BAR_H - 1, UI_BAR_FILL);
-    }
-
-    ui_u32_to_decimal(percent, label);
-    strcat(label, "%");
-    LCD_drawBlock(121, 4, 153, 12, UI_BG);
-    LCD_drawString((uint8_t)(153u - strlen(label) * 6u), 4,
-                   label, UI_TEXT, UI_BG);
-}
-
-static void ui_draw_mass(uint8_t column, uint16_t grams)
-{
-    static const uint8_t centers[] = {28, 79, 132};
-    static const uint8_t left[] = {6, 55, 108};
+    static const uint8_t center[] = {28, 80, 132};
+    static const uint8_t left[] = {7, 56, 109};
     static const uint8_t right[] = {51, 105, 155};
-    char buf[8]; /* max "65535g" */
+    char value[9];
 
-    if (column >= 3) return;
-    ui_mass_string(grams, buf);
-    LCD_drawBlock(left[column], 55, right[column], 63, UI_BG);
-    ui_centered(centers[column], 55, buf, UI_TEXT, UI_BG);
+    snprintf(value, sizeof(value), "%ug", (unsigned)grams);
+    LCD_drawBlock(left[index], 53, right[index], 62, BG);
+    centered(center[index], 54, value, TEXT, BG);
 }
 
-static void ui_draw_total(uint32_t total_g)
+static void draw_value(uint8_t y, uint16_t grams)
 {
-    char buf[12];
-    ui_u32_to_decimal(total_g, buf);
-    strcat(buf, "g");
-    LCD_drawBlock(61, 73, 154, 82, UI_BG);
-    LCD_drawString(65, 74, buf, UI_TEXT, UI_BG);
+    char value[9];
+    snprintf(value, sizeof(value), "%ug", (unsigned)grams);
+    LCD_drawBlock(66, y, 154, y + 8, BG);
+    LCD_drawString(69, y, value, TEXT, BG);
 }
 
-static void ui_draw_temperature(int16_t f10)
+static void draw_menu(const CoffeeUIData *ui)
 {
-    char buf[14];
-    uint16_t magnitude = f10 < 0 ? (uint16_t)(-(int32_t)f10) : (uint16_t)f10;
-    char *p = buf;
-    if (f10 < 0) *p++ = '-';
-    ui_u32_to_decimal(magnitude / 10, p);
-    p += strlen(p);
-    *p++ = '.';
-    *p++ = '0' + magnitude % 10;
-    *p++ = 'F';
-    *p = 0;
-    LCD_drawBlock(78, 86, 154, 96, UI_BG);
-    LCD_drawString(80, 88, buf, UI_TEXT, UI_BG);
-}
-
-static void ui_draw_status(CoffeeStage stage, const char *custom, uint8_t full_box)
-{
-    const char *message;
-    uint16_t border;
-    uint16_t fill = UI_PANEL;
-
-    switch (stage) {
-        case COFFEE_WAIT_CUP:
-            message = "Place the Cup";
-            border = UI_YELLOW;
-            break;
-        case COFFEE_CONFIGURE:
-            message = "Cup detected - Brew";
-            border = UI_CYAN;
-            break;
-        case COFFEE_BREWING:
-            message = "Brewing";
-            border = UI_YELLOW;
-            break;
-        case COFFEE_READY:
-            message = "Take your cup";
-            border = UI_GREEN;
-            break;
-        case COFFEE_TARE:
-            message = "Zeroing: empty scale"; border = UI_YELLOW; break;
-        case COFFEE_BASELINE:
-            message = "Measuring cup"; border = UI_YELLOW; break;
-        case COFFEE_ERROR:
-            message = "Stopped: remove cup"; border = UI_YELLOW; break;
-        default:
-            message = "Unknown state";
-            border = UI_MUTED;
-            break;
+    static const uint8_t left[] = {4, 54, 108};
+    static const uint8_t right[] = {52, 106, 157};
+    uint8_t active = ui->stage == COFFEE_CONFIGURE;
+    for (uint8_t i = 0; i < 3; ++i) {
+        border(left[i], 35, right[i], 65,
+               active && ui->selected_item == (CoffeeUIItem)i ? UI_CYAN : DIM);
     }
+}
 
-    if (custom) message = custom;
-    if (full_box) {
-        LCD_drawBlock(6, 102, 153, 125, border);
-        LCD_drawBlock(8, 104, 151, 123, fill);
-    } else {
-        /* Retry only the small text strip, never a full-screen redraw. */
-        LCD_drawBlock(8, 110, 151, 117, fill);
+static const char *status_message(const CoffeeUIData *ui)
+{
+    if (ui->message != 0) return ui->message;
+    switch (ui->stage) {
+    case COFFEE_TARE:      return "Empty scale + press";
+    case COFFEE_WAIT_CUP:  return "Place cup on scale";
+    case COFFEE_CONFIGURE: return ui->selected_item == COFFEE_ITEM_BREW ?
+                                  "Press knob to brew" : "Adjust recipe";
+    case COFFEE_BASELINE:  return "Measuring cup...";
+    case COFFEE_BREWING:   return "Brewing...";
+    case COFFEE_READY:     return "Ready - remove cup";
+    case COFFEE_ERROR:     return "Stopped - press reset";
+    default:               return "Unknown state";
     }
-    ui_centered(80, 110, message, UI_TEXT, fill);
-    ++s_status_draws;
-    s_status_at = millis();
+}
+
+static void draw_status(const CoffeeUIData *ui)
+{
+    const char *message = status_message(ui);
+    uint16_t color = DIM;
+    char line[STATUS_CHARS + 1];
+    size_t len = strlen(message);
+    if (len > STATUS_CHARS) len = STATUS_CHARS;
+
+    if (ui->stage == COFFEE_ERROR) color = UI_YELLOW;
+    else if (ui->stage == COFFEE_READY) color = UI_GREEN;
+    else if (ui->stage == COFFEE_CONFIGURE &&
+             ui->selected_item == COFFEE_ITEM_BREW) color = UI_CYAN;
+    else if (ui->stage == COFFEE_BASELINE || ui->stage == COFFEE_BREWING)
+        color = UI_YELLOW;
+
+    border(6, 101, 153, 124, color);
+    memset(line, ' ', STATUS_CHARS);
+    memcpy(line + (STATUS_CHARS - len) / 2, message, len);
+    line[STATUS_CHARS] = 0;
+    LCD_drawString(8, 110, line, TEXT, PANEL);
 }
 
 void CoffeeUI_Init(void)
 {
-    LCD_setScreen(UI_BG);
-    LCD_drawString(8, 4, "BREW PROGRESS", UI_MUTED, UI_BG);
+    LCD_setScreen(BG);            /* Full clear exactly once at startup. */
+    LCD_drawString(8, 4, "MYBREW", MUTED, BG);
+    LCD_drawBlock(6, 16, 153, 26, DIM);
+    LCD_drawBlock(7, 17, 152, 25, BAR_BG);
+    LCD_drawBlock(8, 34, 152, 34, DIM);
 
-    /* Bar border (its interior is drawn by CoffeeUI_Update). */
-    LCD_drawBlock(6, 17, 153, 27, UI_DIVIDER);
-    LCD_drawBlock(7, 18, 152, 26, UI_BG);
+    centered(28, 42, "Water", TEXT, BG);
+    centered(80, 42, "Coffee", TEXT, BG);
+    centered(132, 42, "Milk", TEXT, BG);
+    LCD_drawBlock(6, 69, 153, 69, DIM);
+    LCD_drawString(8, 76, "Total:", MUTED, BG);
+    LCD_drawString(8, 90, "Poured:", MUTED, BG);
+    LCD_drawBlock(7, 102, 152, 123, PANEL);
 
-    LCD_drawString(8, 33, "RECIPE", UI_MUTED, UI_BG);
-    ui_centered(28, 44, "Water", UI_TEXT, UI_BG);
-    ui_centered(79, 44, "Coffee", UI_TEXT, UI_BG);
-    ui_centered(132, 44, "Milk", UI_TEXT, UI_BG);
-
-    LCD_drawBlock(6, 67, 153, 67, UI_DIVIDER);
-    LCD_drawString(8, 74, "Total:", UI_MUTED, UI_BG);
-    LCD_drawString(8, 88, "Milk Temp:", UI_MUTED, UI_BG);
-
-    s_has_old = 0;
-    s_old_pct = 255;
-    s_initialized = 1;
+    old_percent = 255;
+    have_previous = 0;
+    initialized = 1;
 }
 
-void CoffeeUI_Update(const CoffeeUIData *data)
+void CoffeeUI_Update(const CoffeeUIData *ui)
 {
-    uint8_t pct;
-    uint8_t menu_changed;
-    uint8_t stage_changed;
+    if (ui == 0) return;
+    if (!initialized) CoffeeUI_Init();
 
-    if (data == 0) {
-        return;
-    }
+    uint8_t pct = percent(ui);
+    bool stage_changed = !have_previous || ui->stage != previous.stage;
+    bool selection_changed = !have_previous ||
+                             ui->selected_item != previous.selected_item;
 
-    if (!s_initialized) {
-        CoffeeUI_Init();
-    }
+    if (pct != old_percent) draw_progress(pct);
+    if (!have_previous || ui->water_g != previous.water_g)
+        draw_mass(0, ui->water_g);
+    if (!have_previous || ui->coffee_g != previous.coffee_g)
+        draw_mass(1, ui->coffee_g);
+    if (!have_previous || ui->milk_g != previous.milk_g)
+        draw_mass(2, ui->milk_g);
+    if (!have_previous || recipe_total(ui) != recipe_total(&previous))
+        draw_value(76, recipe_total(ui));
+    if (!have_previous || ui->dispensed_g != previous.dispensed_g)
+        draw_value(90, ui->dispensed_g);
+    if (stage_changed || selection_changed) draw_menu(ui);
+    if (stage_changed || selection_changed || ui->message != previous.message)
+        draw_status(ui);
 
-    pct = ui_progress_percent(data);
-
-    stage_changed =
-        !s_has_old ||
-        data->stage != s_old.stage ||
-        data->message != s_old.message;
-
-    menu_changed =
-        !s_has_old ||
-        data->selected_item != s_old.selected_item ||
-        data->confirmed_mask != s_old.confirmed_mask ||
-        data->editing != s_old.editing ||
-        stage_changed;
-
-    if (pct != s_old_pct) {
-        ui_draw_progress(pct);
-        s_old_pct = pct;
-    }
-
-    if (!s_has_old ||
-        data->water_g != s_old.water_g) {
-        ui_draw_mass(0, data->water_g);
-    }
-
-    if (!s_has_old ||
-        data->coffee_g != s_old.coffee_g) {
-        ui_draw_mass(1, data->coffee_g);
-    }
-
-    if (!s_has_old ||
-        data->milk_g != s_old.milk_g) {
-        ui_draw_mass(2, data->milk_g);
-    }
-
-    if (!s_has_old ||
-        ui_recipe_total(data) !=
-        ui_recipe_total(&s_old)) {
-        ui_draw_total(ui_recipe_total(data));
-    }
-
-    if (!s_has_old ||
-        data->milk_temp_f10 !=
-        s_old.milk_temp_f10) {
-        ui_draw_temperature(
-            data->milk_temp_f10
-        );
-    }
-
-    if (stage_changed) {
-        ui_draw_status(data->stage, data->message, 1);
-    } else if (data->stage != COFFEE_BREWING && data->stage != COFFEE_BASELINE &&
-               millis() - s_status_at >= 1000UL) {
-        ui_draw_status(data->stage, data->message, 0);
-    }
-
-    /*
-     * Draw menu frames after the status box because
-     * ui_draw_status() redraws the Brew border.
-     */
-    if (menu_changed) {
-        ui_draw_menu_frames(data);
-    }
-
-    s_old = *data;
-    s_has_old = 1U;
-}
-
-static void ui_draw_frame(
-    uint8_t x0,
-    uint8_t y0,
-    uint8_t x1,
-    uint8_t y1,
-    uint16_t color)
-{
-    /* Top border */
-    LCD_drawBlock(x0, y0, x1, y0, color);
-
-    /* Bottom border */
-    LCD_drawBlock(x0, y1, x1, y1, color);
-
-    /* Left border */
-    LCD_drawBlock(x0, y0, x0, y1, color);
-
-    /* Right border */
-    LCD_drawBlock(x1, y0, x1, y1, color);
-}
-
-static uint8_t ui_confirmation_bit(CoffeeUIItem item)
-{
-    switch (item) {
-        case COFFEE_ITEM_WATER:
-            return COFFEE_CONFIRMED_WATER;
-
-        case COFFEE_ITEM_COFFEE:
-            return COFFEE_CONFIRMED_COFFEE;
-
-        case COFFEE_ITEM_MILK:
-            return COFFEE_CONFIRMED_MILK;
-
-        case COFFEE_ITEM_BREW:
-        default:
-            return 0U;
-    }
-}
-
-static uint16_t ui_item_color(
-    const CoffeeUIData *data,
-    CoffeeUIItem item)
-{
-    /*
-     * Yellow means the selected value is being edited.
-     */
-    if ((data->selected_item == item) &&
-        data->editing) {
-        return UI_YELLOW;
-    }
-
-    /*
-     * Cyan means the item is selected but is not
-     * currently being edited.
-     */
-    if (data->selected_item == item) {
-        return UI_CYAN;
-    }
-
-    /*
-     * Green means the recipe value has been confirmed.
-     */
-    if (data->confirmed_mask &
-        ui_confirmation_bit(item)) {
-        return UI_GREEN;
-    }
-
-    /*
-     * Gray means the item is not selected or confirmed.
-     */
-    return UI_DIVIDER;
-}
-
-static void ui_draw_menu_frames(
-    const CoffeeUIData *data)
-{
-    /*
-     * Water frame
-     */
-    ui_draw_frame(
-        4,
-        40,
-        52,
-        65,
-        ui_item_color(data, COFFEE_ITEM_WATER)
-    );
-
-    /*
-     * Coffee frame
-     */
-    ui_draw_frame(
-        54,
-        40,
-        106,
-        65,
-        ui_item_color(data, COFFEE_ITEM_COFFEE)
-    );
-
-    /*
-     * Milk frame
-     */
-    ui_draw_frame(
-        108,
-        40,
-        157,
-        65,
-        ui_item_color(data, COFFEE_ITEM_MILK)
-    );
-
-    /*
-     * Brew frame is used as a selectable button only
-     * during recipe configuration.
-     */
-    if (data->stage == COFFEE_CONFIGURE) {
-        ui_draw_frame(
-            6,
-            102,
-            153,
-            125,
-            data->selected_item == COFFEE_ITEM_BREW
-                ? UI_CYAN
-                : UI_DIVIDER
-        );
-    }
+    previous = *ui;
+    have_previous = 1;
 }

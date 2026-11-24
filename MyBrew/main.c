@@ -12,17 +12,19 @@
 
 int main(void)
 {
-    pump_init();
+    pump_init();              /* Pumps OFF before anything else. */
     uart_init();
     HX711_init();
     ultrasonic_init();
-    joystick_init(); /* Leave centered during startup. */
+    joystick_init();          /* Do not touch joystick during calibration. */
     rotary_encoder_init();
-    /* Finish all peripheral pin setup before the verified screen sequence. */
     lcd_init();
     LCD_brightness(255);
     timebase_init();
     sei();
+
     CoffeeMachine_Init();
-    for (;;) CoffeeMachine_Update();
+    for (;;) {
+        CoffeeMachine_Update();
+    }
 }
