@@ -390,8 +390,7 @@ Analog Temperature Sensor 9700-E
 ![Temperature Sensor](images/Temp_sensor.png)
 ![Temperature Sensor](images/Temp_curve.png)
 
-
-### MCP9700 Temperature Sensor Calibration
+**MCP9700 Temperature Sensor Calibration**
 
 Based on the MCP9700 datasheet, the output voltage increases linearly with temperature at approximately 10 mV/°C. In the temperature range of 0°C to 25°C, the output voltage increases from 0.50 V to 0.75 V.
 
@@ -408,8 +407,8 @@ T = 100V_{out} - 50
 $$
 
 where:
-- **T** is the temperature in °C.
-- **Vout** is the sensor output voltage in V.
+- T is the temperature in °C.
+- Vout is the sensor output voltage in V.
 
 This equation is used to convert the voltage measured by the ADC into an estimated ambient temperature.
 
@@ -453,88 +452,177 @@ Continue building and reinforcing the cardboard enclosure, securing components, 
 
 
 ## MVP Demo
-### System Overview and Hardware
 
-```text
-                 ATmega328PB
-       ┌──────────────┼──────────────┐
-       │              │              │
- User Inputs        Sensors        Outputs
- Joystick           Load Cell      ST7735 LCD
- Rotary Encoder     + HX711        Three Pump Drivers
-                    Ultrasonic     UART Diagnostics
-                                       │
-                            Water / Coffee / Milk Pumps
+MyBrew is now a working integrated prototype with its main MVP features complete. The enclosure, power supply, three pumps, load cell, LCD, joystick, rotary encoder, and ultrasonic sensor are assembled together. The firmware runs the full workflow, including scale tare, cup detection, recipe setup, weight-based dispensing, and safety shutdown. Temperature sensing, empty-reservoir detection, and screen standby are still to be added (see [Remaining Work](#remaining-work)).
 
-12 V Input → Pumps
-12 V Input → Buck Converter → 5 V Electronics
+### System Block diagram
+
+![System Block diagram](images/System_Block_Diagram_MVP.png)
+
+### Firmware Implementation
+
+#### Application Logic
+
+**Super-loop**
+
+`main.c` forces the pumps OFF, initializes the drivers, enables interrupts, and then calls `CoffeeMachine_Update()` forever. Each pass:
+
+1. Polls the rotary encoder, joystick, and HX711 (plus the ultrasonic sensor every 100 ms)
+2. Fails safe if the scale has sent no new sample for 1 s (skipped in `ERROR` and in `TARE`, which has its own check)
+3. Runs one step of the state machine
+4. Refreshes the LCD every 100 ms
+
+The loop has no long delays. All timing compares `millis()` timestamps with rollover-safe unsigned subtraction.
+
+**State Machine**
+
+| State | Behavior | Transition |
+|---|---|---|
+| `TARE` | User confirms an empty scale; averages 8 samples as the zero point | Stable → `WAIT_CUP`; unstable → retry |
+| `WAIT_CUP` | Detects ≥ 2 g on 3 consecutive samples (2 if the sonar also sees a cup) | Cup found → `CONFIGURE` |
+| `CONFIGURE` | Joystick selects an item; knob changes it by 1 g (recipe total ≤ 100 g) | Press on **Brew** with a non-empty recipe → `BASELINE`; cup removed → `WAIT_CUP` |
+| `BASELINE` | Waits 300 ms, then averages 8 samples as the cup weight | Done → `BREWING` |
+| `BREWING` | Dispenses water → coffee → milk | All targets met → `READY` |
+| `READY` | Shows completion | Cup removed → `TARE` |
+| `ERROR` | Pumps OFF; shows the reason | Press → `TARE` |
+
+State changes are logged over UART.
+
+**Closed-Loop Dispensing**
+
+Only one pump runs at a time, and ingredients set to 0 g are skipped. Each ingredient is measured from its own starting weight, so earlier overshoot does not reduce the next target.
+
+```c
+pump_raw = raw;                          // baseline for this ingredient
+pump_set_mask(1U << pump_index);         // start exactly one pump
+
+// later, on each new scale sample:
+if (positive_grams_from(pump_raw) >= target_for(pump_index)) {
+    pump_set_mask(PUMP_NONE);            // stop, settle 500 ms, then next pump
+}
 ```
-The user places a cup on the load-cell platform, selects water, coffee, and milk amounts using the joystick and rotary encoder, and starts the recipe from the LCD interface. Three independently controlled pumps deliver the liquids, while the load cell provides closed-loop weight feedback. The current cardboard enclosure integrates the LCD, controls, ultrasonic sensor, weighing platform, pumps, reservoirs, and tubing into one functional prototype.
+
+**Safety**
+
+Every fault goes through `fail()`, whose **first action is turning all pumps OFF**.
+
+| Fault | Condition |
+|---|---|
+| Scale lost | No HX711 sample for 1 s |
+| Cup removed | 2 consecutive samples below 2 g (`BASELINE`, `BREWING`) |
+| Pump timeout | One pump runs for 100 s without reaching its target |
+| User cancel | Knob pressed (`BASELINE`, `BREWING`) |
+| Unstable startup | Tare or cup baseline not completed within 5 s |
+
+Thresholds are defined in `Config.h`, and pin assignments in `Pins.h`.
+
+**Critical Drivers**
+
+| Driver | Peripheral | Role |
+|---|---|---|
+| `HX711.c` | GPIO (bit-bang) | Load-cell readings |
+| `Pump.c` | GPIO | Three pump outputs |
+| `Timebase.c` | Timer2 | 1 ms system tick |
+| `Rotary_Encoder.c` | GPIO | Rotation and button events |
+| `Joystick.c` | ADC | Direction events |
+| `Ultrasonic.c` | Timer1 | Cup distance |
+| `uart.c` | USART0 | Debug log |
+| `LCD.c`, `ST7735.c`, `LCD_GFX.c` | SPI0, Timer0 | User interface |
+
+**HX711 Load Cell**
+
+- Non-blocking: `HX711_read()` returns `false` immediately unless DT is LOW (data ready).
+- Clocks in 24 bits plus 1 extra pulse (channel A, gain 128), then sign-extends to `int32_t`.
+- Disables interrupts during the transfer, because SCK held HIGH for over 60 µs powers the chip down.
+
+**Pump Control**
+
+- Clears the output latches *before* setting the pins as outputs, so initialization never drives a pump HIGH.
+- `pump_set_mask()` updates all three pins in one port write and preserves the other pins.
+
+**Timebase**
+
+- Timer2 in CTC mode (prescaler 64, `OCR2A = 249`) interrupts every 1 ms.
+- `millis()` reads the 32-bit counter inside an atomic block.
+
+**Rotary Encoder**
+
+- A state table indexed by `(previous_AB << 2) | current_AB` decodes direction.
+- Reports one step per 4 valid transitions (one detent); an invalid jump resets the count.
+- The push button has a 25 ms software debounce.
+
+**Joystick**
+
+- ADC at 125 kHz; discards the first conversion after each channel switch.
+- Calibrates the center from 32 samples at boot.
+- Emits **one event per gesture** when the stick returns to center. Separate trigger (100) and release (60) thresholds prevent chatter.
+
+**Ultrasonic Sensor**
+
+- Sends a 10 µs trigger and times the echo with Timer1 (0.5 µs resolution).
+- Each wait has a 6 ms timeout; an invalid echo is treated as "unknown", not "no cup".
+- Uses 30/40 mm hysteresis with 3-sample confirmation. It only assists detection and never controls a pump.
+
+**UART Logger**
+
+- Transmit-only, 9600 baud, driven by the data-register-empty interrupt.
+- Drops a message if the previous one is still sending, so logging never blocks the control loop.
+
+**LCD and UI**
+
+- `ST7735.c` and `LCD_GFX.c` are adapted from the course LCD library: hardware SPI at 8 MHz, font table stored in flash (`PROGMEM`), and Timer0 PWM for the backlight.
+- `LCD.c` redraws only the fields that changed, including only the changed part of the progress bar, to avoid flicker.
+
 
 ### MVP Demonstration
 
-![MyBrew MVP Prototype](images/MVP01.jpg)
+![MyBrew MVP Prototype, front view](images/MVP01.jpg)
+
+![MyBrew MVP Prototype, side view](images/MVP03.jpg)
+
+![MyBrew MVP Prototype, back view](images/MVP04.jpg)
+
+![MyBrew MVP Prototype, inner view](images/MVP05.jpg)
 
 https://drive.google.com/file/d/1JulB1HW5NU4jTy3iSpVLSv-WCfqOUu3s/view?usp=sharing
 
 Our video demonstrates one complete brewing cycle. The system begins with an empty-scale prompt, detects the cup, allows the user to configure a recipe, and starts the pump. The LCD shows the poured weight and progress in real time. When the measured increase reaches the set amount, the pump stops and the display reaches 100%. Removing the cup returns the machine to its initial state.
 
-This confirms that cup detection, recipe configuration, weight measurement, pump control, LCD feedback, and automatic reset work together on the physical prototype. The video validates one water-pump cycle; the coffee and milk pumps still require equivalent end-to-end testing.
-
-
-### Firmware Implementation
-![MyBrew MVP Prototype](images/MVP02.jpg)
-
-**MyBrew Front Panel.** The LCD shows the ingredient quantities, dispensed weight, and brewing progress. The joystick on the right selects an ingredient, and the rotary encoder on the left adjusts its amount.
-
-`main.c` initializes the ATmega328PB and sets all pump outputs to OFF before initializing the other peripherals. It then calls `CoffeeMachine_Init()` and repeatedly runs `CoffeeMachine_Update()`. The update function reads the controls and sensors, advances the brewing state machine, and refreshes the LCD. The hardware drivers handle individual devices, while `Coffee_Machine.c` decides when each pump can run.
-
-**Tare and cup detection.** The machine starts in `COFFEE_TARE`. When the user presses the encoder with the platform empty, `update_tare()` averages eight HX711 readings to establish the zero reference (`zero_raw`). If the readings vary too much, the display asks the user to retry. The machine then enters `COFFEE_WAIT_CUP`, where `cup_on_scale()` checks for a sustained increase in weight. A nearby object detected by the ultrasonic sensor can speed up confirmation.
-
-**Recipe setup.** In `COFFEE_CONFIGURE`, `handle_joystick()` selects Water, Coffee, Milk, or Brew. `handle_encoder()` adjusts ingredient quantities in 1 g increments, with a 100 g limit for the combined recipe. Pressing the encoder on Brew confirms that a cup is present and the recipe is nonempty. The machine then averages the cup weight in `COFFEE_BASELINE` and stores it as `cup_raw`, so the displayed poured weight excludes the cup.
-
-**Closed-loop dispensing.** `start_next_pump()` runs the water, coffee, and milk pumps one at a time and skips ingredients set to 0 g. Before each pump starts, the firmware records the current scale reading as `pump_raw`. The test `positive_grams_from(pump_raw) >= target_for(pump_index)` stops the active pump when the added weight reaches that ingredient's target. For example, after dispensing 20 g of water, the coffee pump starts from a new baseline and measures only the additional coffee. Between pumps, the firmware waits at least 500 ms and uses a fresh scale reading before advancing.
-
-**Feedback and shutdown.** `CoffeeUI_Update()` displays the recipe, total poured weight, progress, and prompts, while UART logs state transitions. During brewing, an encoder press, cup removal, loss of fresh HX711 readings, or a per-pump timeout calls `fail()`. Its first action is `pump_set_mask(PUMP_NONE)`, which turns off all pumps before the machine enters `COFFEE_ERROR`. After a successful cycle, removing the cup in `COFFEE_READY` calls `new_cycle()` and returns the machine to the tare prompt.
-
-
-During startup, the user confirms that the platform is empty, and the system averages eight stable HX711 samples to establish the zero point. Cup detection is primarily based on weight. The ultrasonic sensor is supplementary and can speed up cup confirmation, but an invalid ultrasonic reading cannot independently stop the machine.
-
-The joystick selects Water, Coffee, Milk, or Brew, while the rotary encoder adjusts the selected amount in 1 g increments. During brewing, only one pump operates at a time. The firmware records the starting weight for each ingredient and turns off the pump when the measured increase reaches the requested amount.
-
-Critical drivers include:
-
-- A 24-bit HX711 load-cell driver
-- Quadrature decoding and button debouncing for the rotary encoder
-- ADC-based joystick calibration and event detection
-- Timer-based ultrasonic distance measurement
-- ST7735 software-SPI display control
-- Interrupt-driven UART diagnostics
-- Safe three-channel pump control
-
-The firmware also stops all pumps if the cup is removed, the HX711 stops responding, a pump runs longer than 30 seconds, or the user cancels the operation. The latest code successfully compiles for the ATmega328PB using XC8.
-
 ### SRS and HRS Progress
 
-![MyBrew MVP Prototype](images/MVP03.jpg)
+The main workflow (tare → cup detection → recipe setup → weight-based dispensing → completion) is implemented. Formal validation is still pending.
 
-**Pump Driver Circuit and 12 V Power Supply.** The white breadboard in the picture contains the driver circuits for the three pump motors and the wiring that distributes 12 V power to them. The ATmega328PB sends a separate control signal to each driver, which switches 12 V power to its corresponding pump. This allows the firmware to control the water, coffee, and milk pumps independently.
+#### Software Requirements
 
-![MyBrew MVP Prototype](images/MVP04.jpg)
+| ID | Status | Current Implementation |
+|---|---|---|
+| SRS-01 | Implemented | Timer2 provides a 1 ms tick. The main loop polls inputs without long delays, reads the HX711 when data is ready, and runs the ultrasonic scan and LCD refresh every 100 ms. |
+| SRS-02 | Implemented | Quadrature decoding with a 25 ms button debounce, polled in the main loop instead of using GPIO interrupts. A joystick selects the recipe item. |
+| SRS-04 | Implemented | HX711 readings are converted to grams using an 8-sample tare and a calibration factor. Baselines exclude the cup weight and measure each ingredient separately. |
+| SRS-05 | Implemented | On/off GPIO outputs run the water, coffee, and milk pumps one at a time and stop each at its target weight. |
+| SRS-06 | Implemented | The SPI LCD shows ingredient amounts, recipe total, poured weight, progress, and status. UART logs state transitions. |
+| SRS-07 | Implemented | Cup removal, lost scale data, pump timeout, or user cancel turns off all pumps and enters `ERROR`. |
+| SRS-08 | Implemented | The state machine covers `TARE`, `WAIT_CUP`, `CONFIGURE`, `BASELINE`, `BREWING`, `READY`, and `ERROR`; pumps run only in `BREWING`. The LCD highlights the selected ingredient. |
 
-![MyBrew MVP Prototype](images/MVP05.jpg)
+#### Hardware Requirements
 
-**Internal Tubing and Wiring.** A cardboard guide holds three separate outlet tubes above the cup area. Each tube carries water, coffee, or milk from its corresponding pump into the cup. The photo also shows how the tubing and electrical wiring are routed inside the prototype.
+| ID | Status | Current Implementation |
+|---|---|---|
+| HRS-01 | Implemented | A USB-C PD sink supplies 12 V (measured 12.20 V), and a buck converter powers the low-voltage electronics (measured 5.45 V). |
+| HRS-02 | Implemented | Three 12 V pumps are switched independently through their own driver circuits using on/off control. |
+| HRS-04 | Implemented | A load cell under the cup platform, read through an HX711, provides weight feedback. |
+| HRS-06 | Implemented | The rotary encoder and its push button connect to MCU GPIO pins for adjustment and confirmation. |
+| HRS-07 | Implemented | A 160×128 ST7735 SPI display shows recipe selection, weights, and dispensing status. |
+
+An ultrasonic sensor (to assist cup detection) and a joystick (for menu navigation) were also added beyond the original requirements.
+
+### Remaining Work
+
+Because the MCU has few free pins left, we chose to wire the pump indicator LEDs, originally planned to be controlled by MCU pins, directly to the motor driver circuits.
+
+- **Temperature sensor (SRS-03, HRS-05):** Still to be added, which requires adjusting the current pin assignment.
+- **Empty reservoir detection:** Due to the limited pin count, the liquid containers have no weight or liquid level sensors, so a reservoir may run out during use. We still need to detect when a pump runs continuously for a set time without a noticeable change in the scale reading, and report on the LCD that the current liquid is used up.
+- **Screen standby:** Use the ultrasonic sensor to detect whether someone is in front of the machine. If the machine has been waiting in `TARE` for a set time and the measured distance is greater than a threshold (for example, 1 m), put the screen into standby. Turn the screen back on once an object is detected within that distance.
 
 
-We have achieved the main MVP software workflow. The state machine, user controls, LCD interface, weight-based dispensing, pump sequencing, and major safety shutdowns are implemented.
-
-Some requirements are only partially achieved because formal validation data is still needed. We have not yet completed the specified encoder success-rate test, repeated dispensing trials, full 0–500 g scale validation, or measured pump shutdown latency.
-
-
-### Remaining Work 
-
-The cardboard front panel can flex when the rotary encoder is pressed or the joystick is moved. This can make the controls harder to operate, and repeated use may loosen the mounts or wear down the cardboard. We plan to reinforce the mounting area with a rigid backing plate and check that both controls respond reliably after repeated use.
-
-An optional improvement is to add an ESP32 with Blynk so users can adjust recipe quantities and start a brew over Wi-Fi. We will first check whether the assembled board has enough available pins for the ESP32 connection. If the connection is feasible, remote brew commands will use the same recipe and cup-presence checks as the local controls.
 
