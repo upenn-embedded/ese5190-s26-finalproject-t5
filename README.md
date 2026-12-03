@@ -627,8 +627,8 @@ Because the MCU has few free pins left, we chose to wire the pump indicator LEDs
 
 ## Final Report
 
-Don't forget to make the GitHub pages public website!
-If you’ve never made a GitHub pages website before, you can follow this webpage (though, substitute your final project repository for the GitHub username one in the quickstart guide):  [https://docs.github.com/en/pages/quickstart](https://docs.github.com/en/pages/quickstart)
+<!-- Don't forget to make the GitHub pages public website!
+If you’ve never made a GitHub pages website before, you can follow this webpage (though, substitute your final project repository for the GitHub username one in the quickstart guide):  [https://docs.github.com/en/pages/quickstart](https://docs.github.com/en/pages/quickstart) -->
 
 ### 1. Video
 
@@ -638,17 +638,27 @@ If you’ve never made a GitHub pages website before, you can follow this webpag
 
 #### 3.1 Software Requirements Specification (SRS) Results
 
-| ID     | Description                                                                                               | Validation Outcome                                                                          |
-| ------ | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| SRS-01 | The IMU 3-axis acceleration will be measured with 16-bit depth every 100 milliseconds +/-10 milliseconds. | Confirmed, logged output from the MCU is saved to "validation" folder in GitHub repository. |
+| ID | Description | Validation Outcome |
+| --- | --- | --- |
+| SRS-01 | Schedule input processing, sensor reads, and LCD updates. | **Implemented in firmware.** Timer2 provides a nominal 1 ms timebase. The main loop polls the controls, reads the HX711 when a sample is ready, and schedules LCD updates at 100 ms intervals. The proposal's 10-second timing test was not recorded. |
+| SRS-02, SRS-06 | Set a recipe with local controls and show dispensing status. | **Core functions demonstrated.** The joystick selects an ingredient, and the rotary encoder adjusts its amount in 1 g steps. The encoder button uses a 25 ms software debounce. The LCD shows the recipe, poured weight, progress, and prompts, while UART logs state transitions. Formal encoder reliability counts and the full diagnostic stream were not documented. |
+| SRS-04, SRS-05 | Measure dispensed weight and stop each pump at its ingredient target. | **Demonstrated on the water channel.** The firmware averages eight HX711 samples for tare and another eight for the empty-cup baseline. It saves a separate starting weight for each ingredient, runs one pump at a time, and skips ingredients set to 0 g. In the water trial, the pump stopped automatically at the firmware's weight target. Coffee and milk still need equivalent end-to-end trials. |
+| SRS-07, SRS-08 | Manage the brewing sequence and shut down the pumps on faults. | **Normal cycle demonstrated.** The machine returned to the tare prompt after the cup was removed at the end of the trial. Code inspection confirmed that cup removal during dispensing, loss of scale readings, pump timeout, or user cancellation triggers a shutdown. Fault shutdown latency and the proposal's 10-trial test were not measured in the available records. |
+
+
 
 #### 3.2 Hardware Requirements Specification (HRS) Results
 
-| ID     | Description                                                                                                                        | Validation Outcome                                                                                                      |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| HRS-01 | A distance sensor shall be used for obstacle detection. The sensor shall detect obstacles at a maximum distance of at least 10 cm. | Confirmed, sensed obstacles up to 15cm. Video in "validation" folder, shows tape measure and logged output to terminal. |
-|        |                                                                                                                                    |                                                                                                                         |
+| ID | Description | Validation Outcome |
+| --- | --- | --- |
+| HRS-01 | Supply 12 V to the pumps and maintain the 5 V rail within ±5% under a continuous load of at least 500 mA. | **Power system completed and operational.** The USB-C PD supply powers the pump drivers, and the buck converter powers the control electronics. Bench measurements recorded [12.20 V on the pump supply](images/12V_scope.jpg) and [5.45 V on the low-voltage rail](images/5V_scope.jpg). The prototype operated with this setup. Compliance with the 5 V tolerance at 500 mA remains unverified. |
+| HRS-02, HRS-03 | Drive three 12 V pumps independently and dispense at least 50 mL of water per pump within 60 seconds. | **Independent on/off control implemented.** Each pump has a dedicated driver and MCU output. The integrated trial showed that the water channel could dispense and stop automatically. PWM operation and the 50 mL-in-60 s target were not verified for all three channels. |
+| HRS-04 | Measure cup and liquid weight over 0–500 g with ±5 g accuracy after calibration. | **Weight feedback demonstrated.** The assembled load cell and HX711 provided readings for cup detection and automatic pump shutoff during the water trial. The full 0–500 g range and ±5 g accuracy were not verified with reference weights. |
+| HRS-06, HRS-07 | Provide a GPIO rotary encoder and a serial display of at least 128 × 160 pixels. | **Core interface demonstrated.** The rotary encoder adjusted the recipe and started dispensing. The 160 × 128 ST7735 meets the resolution requirement in landscape orientation and displayed recipe amounts, weight, and status over SPI. The formal encoder reliability test was not recorded, and the integrated display does not show milk temperature. |
+
+
 
 ### 4. Conclusion
 
+MyBrew brings together embedded firmware, sensors, pumps, and a simple user interface to automate beverage dispensing. The prototype demonstrated a complete water-dispensing cycle, from setting the recipe to stopping the pump at the target weight. Through this project, we learned how to integrate individual components into a working system and use sensor feedback to control a physical process.
 
