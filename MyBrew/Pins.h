@@ -3,7 +3,7 @@
 #include <avr/io.h>
 /* All physical pins live here. Names are MCU port bits, NOT package numbers.
  * LCD wiring unchanged; PB4 is sonar ECHO (disconnect for ISP programming).
- * PD0 unused; PD1 is UART0 TX.
+ * PD0 drives the buzzer (UART RX is not used); PD1 is UART0 TX.
  * PC6 RESET and PB6/PB7 crystal pins are not used. All modules share GND.
  */
 #define LCD_PORT PORTB
@@ -62,6 +62,13 @@
 #define SONAR_ECHO_PORT PORTB
 #define SONAR_ECHO_INPUT PINB
 #define SONAR_ECHO_BIT PB4
+
+/* Buzzer, active HIGH, through an NPN/N-MOSFET low-side switch.
+ * PD0 is the only free pin left (PORTE is not usable on this board). */
+#define BUZZER_DDR DDRD
+#define BUZZER_PORT PORTD
+#define BUZZER_INPUT PIND
+#define BUZZER_BIT PD0
 
 /* UART0 hardware TX is fixed to PD1. RX is not enabled. */
 #define UART_TX_DDR DDRD

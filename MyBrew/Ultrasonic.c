@@ -35,5 +35,6 @@ uint16_t ultrasonic_distance_mm(void)
             return 0;
     }
     uint16_t ticks = (uint16_t)(TCNT1 - started);
-    return (uint16_t)((uint32_t)ticks * 343UL / (2000UL * TICKS_PER_US));
+    uint16_t mm = (uint16_t)((uint32_t)ticks * 343UL / (2000UL * TICKS_PER_US));
+    return mm > SONAR_MAX_MM ? 0 : mm;   /* Beyond 1 m counts as "nothing". */
 }

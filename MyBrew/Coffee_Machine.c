@@ -5,6 +5,7 @@
 #include "Rotary_Encoder.h"
 #include "HX711.h"
 #include "Pump.h"
+#include "Buzzer.h"
 #include "Ultrasonic.h"
 #include "Timebase.h"
 #include "uart.h"
@@ -14,12 +15,13 @@
 /* Application state. Only this file decides when a pump is allowed ON. */
 static CoffeeUIData ui;
 static uint32_t stage_at, sample_at, sonar_at, pump_at, settle_at, display_at;
-static int32_t raw, zero_raw, cup_raw, pump_raw;
+static uint32_t check_at, presence_at;
+static int32_t raw, zero_raw, cup_raw, pump_raw, check_raw;
 static int64_t sample_sum;
 static int32_t tare_min, tare_max;
 static uint8_t average_count, cup_count, removed_count, pump_index;
 static uint8_t near_count, far_count;
-static bool scale_ready, tare_started, settling, sonar_near;
+static bool scale_ready, tare_started, settling, sonar_near, screen_off;
 
 static bool expired(uint32_t now, uint32_t since, uint32_t delay)
 {
@@ -36,6 +38,7 @@ static const char *stage_name(CoffeeStage stage)
     case COFFEE_BREWING:   return "BREWING\r\n";
     case COFFEE_READY:     return "READY\r\n";
     case COFFEE_ERROR:     return "ERROR\r\n";
+    case COFFEE_EMPTY:     return "EMPTY\r\n";
     default:               return "UNKNOWN\r\n";
     }
 }
@@ -60,6 +63,9 @@ static void fail(const char *reason, uint32_t now)
     ui.message = reason;
 }
 
+/* Prompt shown in TARE; restored after the sonar "remove cup" warning. */
+static const char *tare_prompt;
+
 static void new_cycle(uint32_t now)
 {
     pump_set_mask(PUMP_NONE);
@@ -69,11 +75,13 @@ static void new_cycle(uint32_t now)
     ui.target_g = 0;
     ui.dispensed_g = 0;
     ui.selected_item = COFFEE_ITEM_WATER;
+    ui.empty_item = COFFEE_NO_EMPTY;
     tare_started = false;
     average_count = 0;
     settling = false;
     set_stage(COFFEE_TARE, now);
-    ui.message = "Empty scale + press";
+    tare_prompt = "Empty scale + press";
+    ui.message = tare_prompt;
 }
 
 /* Current weight, signed, rounded toward zero. Negative indicates unloading. */
@@ -111,19 +119,40 @@ static void start_next_pump(uint32_t now)
         pump_set_mask(PUMP_NONE);
         ui.dispensed_g = positive_grams_from(cup_raw);
         set_stage(COFFEE_READY, now);
+        buzzer_play(now, READY_BEEP_COUNT, READY_BEEP_MS, READY_GAP_MS,
+                    BUZZER_HIGH_HALF_TICKS);
         return;
     }
     pump_raw = raw;          /* Each ingredient has its own starting weight. */
     pump_at = now;
+    check_raw = raw;         /* Start of the first empty-reservoir window. */
+    check_at = now;
     settling = false;
     pump_set_mask((uint8_t)(1U << pump_index));
 }
 
-static void scan_sonar(void)
+/* Pump ran EMPTY_CHECK_MS with < EMPTY_MIN_GAIN_G: that container is dry.
+ * The interrupted brew is abandoned; knob press goes back to TARE. */
+static void reservoir_empty(uint32_t now)
+{
+    static const char *const refill[] = {
+        "Refill water + press", "Refill coffee + press", "Refill milk + press"
+    };
+    pump_set_mask(PUMP_NONE);
+    settling = false;
+    set_stage(COFFEE_EMPTY, now);
+    ui.empty_item = pump_index;
+    ui.message = refill[pump_index];
+    buzzer_play(now, 1, EMPTY_BEEP_MS, 0, BUZZER_LOW_HALF_TICKS);
+}
+
+static void scan_sonar(uint32_t now)
 {
     uint16_t mm = ultrasonic_distance_mm();
-    if (mm == 0) return;    /* Invalid echo is UNKNOWN, not "cup missing". */
-    if (mm <= (sonar_near ? CUP_RELEASE_MM : CUP_DISTANCE_MM)) {
+    /* 0 = nothing within 1 m: counts as "far", otherwise sonar_near could
+     * stay stuck after the cup is lifted and block the tare forever. */
+    if (mm != 0) presence_at = now;  /* Something within 1 m: screen stays on. */
+    if (mm != 0 && mm <= (sonar_near ? CUP_RELEASE_MM : CUP_DISTANCE_MM)) {
         far_count = 0;
         if (near_count < SONAR_CONFIRM_SAMPLES) ++near_count;
         if (near_count == SONAR_CONFIRM_SAMPLES) sonar_near = true;
@@ -135,6 +164,16 @@ static void scan_sonar(void)
 }
 
 /* Only used after tare. One bad sample cannot remove a cup. */
+/* Lifting the cup at any stage means "start over": pumps off (first, inside
+ * new_cycle), recipe cleared, back to the empty-scale tare page. */
+static void cup_lifted(uint32_t now)
+{
+    (void)uart_write_line("CUP_REMOVED\r\n");
+    new_cycle(now);
+    tare_prompt = "Cup removed + press";
+    ui.message = tare_prompt;
+}
+
 static bool cup_removed_on_sample(bool new_sample)
 {
     if (new_sample) {
@@ -147,8 +186,19 @@ static bool cup_removed_on_sample(bool new_sample)
     return removed_count >= CUP_REMOVE_SAMPLES;
 }
 
+static const char REMOVE_CUP_MSG[] = "Remove cup + press";
+
 static void update_tare(uint32_t now, bool new_sample, rotary_event_t key)
 {
+    /* Zeroing with a cup on the platform would hide the cup's weight, so the
+     * sonar blocks (and aborts) the tare while it sees a cup. */
+    if (sonar_near) {
+        tare_started = false;
+        ui.message = REMOVE_CUP_MSG;
+        return;              /* Knob press is ignored until the cup is gone. */
+    }
+    if (ui.message == REMOVE_CUP_MSG) ui.message = tare_prompt;
+
     if (!tare_started) {
         if (key != ROTARY_EVENT_PRESS) return;
         if (!scale_ready || expired(now, sample_at, SCALE_TIMEOUT_MS)) {
@@ -237,6 +287,28 @@ static void handle_encoder(rotary_event_t key, uint32_t now)
     ui.message = 0;
 }
 
+/* Standby only while no cup is involved (TARE idle / WAIT_CUP). The screen
+ * goes dark after STANDBY_TIMEOUT_MS without any sonar echo within 1 m; a
+ * single echo, a knob press or leaving those stages turns it back on. Input
+ * that wakes the screen is consumed so it cannot also start a tare. */
+static void update_standby(uint32_t now, rotary_event_t *key, joystick_event_t *joy)
+{
+    bool idle_stage = (ui.stage == COFFEE_TARE && !tare_started) ||
+                      ui.stage == COFFEE_WAIT_CUP;
+    if (!idle_stage) presence_at = now;
+    if (screen_off) {
+        if (*key == ROTARY_EVENT_PRESS) presence_at = now;
+        *key = ROTARY_EVENT_NONE;
+        *joy = JOYSTICK_NONE;
+    }
+    bool sleep = expired(now, presence_at, STANDBY_TIMEOUT_MS);
+    if (sleep != screen_off) {
+        screen_off = sleep;
+        CoffeeUI_SetScreen(!sleep);
+        (void)uart_write_line(sleep ? "STANDBY\r\n" : "WAKE\r\n");
+    }
+}
+
 void CoffeeMachine_Init(void)
 {
     uint32_t now = millis();
@@ -247,6 +319,8 @@ void CoffeeMachine_Init(void)
     scale_ready = false;
     sonar_near = false;
     near_count = far_count = 0;
+    presence_at = now;
+    screen_off = false;
     new_cycle(now);
     CoffeeUI_Init();
     CoffeeUI_Update(&ui);
@@ -264,11 +338,14 @@ void CoffeeMachine_Update(void)
     }
     if (expired(now, sonar_at, SONAR_PERIOD_MS)) {
         sonar_at = now;
-        scan_sonar();
+        scan_sonar(now);
     }
+    buzzer_update(now);
+    update_standby(now, &key, &joy);
 
     /* Fail-safe: pump can never run indefinitely after the scale disconnects. */
     if (ui.stage != COFFEE_TARE && ui.stage != COFFEE_ERROR &&
+        ui.stage != COFFEE_EMPTY &&
         expired(now, sample_at, SCALE_TIMEOUT_MS)) {
         fail("HX711 not responding", now);
     }
@@ -293,7 +370,7 @@ void CoffeeMachine_Update(void)
 
     case COFFEE_CONFIGURE:
         if (cup_removed_on_sample(new_sample)) {
-            set_stage(COFFEE_WAIT_CUP, now);
+            cup_lifted(now);
             break;
         }
         handle_joystick(joy);
@@ -306,7 +383,7 @@ void CoffeeMachine_Update(void)
             break;
         }
         if (cup_removed_on_sample(new_sample)) {
-            fail("Cup removed", now);
+            cup_lifted(now);
             break;
         }
         if (expired(now, stage_at, TARE_TIMEOUT_MS)) {
@@ -330,7 +407,7 @@ void CoffeeMachine_Update(void)
             break;
         }
         if (cup_removed_on_sample(new_sample)) {
-            fail("Cup removed", now);
+            cup_lifted(now);
             break;
         }
         if (new_sample) ui.dispensed_g = positive_grams_from(cup_raw);
@@ -344,17 +421,34 @@ void CoffeeMachine_Update(void)
             pump_set_mask(PUMP_NONE);
             settling = true;
             settle_at = now;
+        } else if (new_sample && expired(now, check_at, EMPTY_CHECK_MS)) {
+            /* Every 5 s of pumping must add at least 1 g. */
+            if (grams_from(check_raw) < EMPTY_MIN_GAIN_G) {
+                reservoir_empty(now);
+            } else {
+                check_raw = raw;
+                check_at = now;
+            }
         } else if (expired(now, pump_at, PUMP_TIMEOUT_MS)) {
             fail("Pump timeout", now);
         }
         break;
 
     case COFFEE_READY:
+        /* Normal end of a drink: plain tare prompt, not "Cup removed". */
         if (cup_removed_on_sample(new_sample)) new_cycle(now);
         break;
 
     case COFFEE_ERROR:
         if (key == ROTARY_EVENT_PRESS) new_cycle(now);
+        break;
+
+    case COFFEE_EMPTY:
+        /* User refilled the container: back to the start page, brew dropped. */
+        if (key == ROTARY_EVENT_PRESS) {
+            buzzer_off();
+            new_cycle(now);
+        }
         break;
     }
 

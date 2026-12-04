@@ -1,6 +1,7 @@
 #include "LCD.h"
 #include "LCD_GFX.h"
 #include "ST7735.h"
+#include "Config.h"
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -16,6 +17,7 @@
 #define UI_YELLOW 0xFD20u
 #define UI_GREEN 0x46E8u
 #define BAR_BG   0x2105u
+#define UI_RED   0xF800u
 
 #define BAR_X 8
 #define BAR_Y 18
@@ -78,15 +80,19 @@ static void draw_progress(uint8_t pct)
     old_percent = pct;
 }
 
-static void draw_mass(uint8_t index, uint16_t grams)
+static void draw_mass(uint8_t index, uint16_t grams, uint8_t empty)
 {
     static const uint8_t center[] = {28, 80, 132};
     static const uint8_t left[] = {7, 56, 109};
     static const uint8_t right[] = {51, 105, 155};
     char value[9];
 
-    snprintf(value, sizeof(value), "%ug", (unsigned)grams);
     LCD_drawBlock(left[index], 53, right[index], 62, BG);
+    if (empty) {
+        centered(center[index], 54, "EMPTY", UI_RED, BG);
+        return;
+    }
+    snprintf(value, sizeof(value), "%ug", (unsigned)grams);
     centered(center[index], 54, value, TEXT, BG);
 }
 
@@ -104,8 +110,9 @@ static void draw_menu(const CoffeeUIData *ui)
     static const uint8_t right[] = {52, 106, 157};
     uint8_t active = ui->stage == COFFEE_CONFIGURE;
     for (uint8_t i = 0; i < 3; ++i) {
-        border(left[i], 35, right[i], 65,
-               active && ui->selected_item == (CoffeeUIItem)i ? UI_CYAN : DIM);
+        uint16_t color = ui->empty_item == i ? UI_RED :
+                         active && ui->selected_item == (CoffeeUIItem)i ? UI_CYAN : DIM;
+        border(left[i], 35, right[i], 65, color);
     }
 }
 
@@ -121,6 +128,7 @@ static const char *status_message(const CoffeeUIData *ui)
     case COFFEE_BREWING:   return "Brewing...";
     case COFFEE_READY:     return "Ready - remove cup";
     case COFFEE_ERROR:     return "Stopped - press reset";
+    case COFFEE_EMPTY:     return "Refill + press knob";
     default:               return "Unknown state";
     }
 }
@@ -133,7 +141,8 @@ static void draw_status(const CoffeeUIData *ui)
     size_t len = strlen(message);
     if (len > STATUS_CHARS) len = STATUS_CHARS;
 
-    if (ui->stage == COFFEE_ERROR) color = UI_YELLOW;
+    if (ui->stage == COFFEE_EMPTY) color = UI_RED;
+    else if (ui->stage == COFFEE_ERROR) color = UI_YELLOW;
     else if (ui->stage == COFFEE_READY) color = UI_GREEN;
     else if (ui->stage == COFFEE_CONFIGURE &&
              ui->selected_item == COFFEE_ITEM_BREW) color = UI_CYAN;
@@ -177,22 +186,36 @@ void CoffeeUI_Update(const CoffeeUIData *ui)
     bool stage_changed = !have_previous || ui->stage != previous.stage;
     bool selection_changed = !have_previous ||
                              ui->selected_item != previous.selected_item;
+    bool empty_changed = !have_previous || ui->empty_item != previous.empty_item;
 
     if (pct != old_percent) draw_progress(pct);
-    if (!have_previous || ui->water_g != previous.water_g)
-        draw_mass(0, ui->water_g);
-    if (!have_previous || ui->coffee_g != previous.coffee_g)
-        draw_mass(1, ui->coffee_g);
-    if (!have_previous || ui->milk_g != previous.milk_g)
-        draw_mass(2, ui->milk_g);
+    if (empty_changed || ui->water_g != previous.water_g)
+        draw_mass(0, ui->water_g, ui->empty_item == 0);
+    if (empty_changed || ui->coffee_g != previous.coffee_g)
+        draw_mass(1, ui->coffee_g, ui->empty_item == 1);
+    if (empty_changed || ui->milk_g != previous.milk_g)
+        draw_mass(2, ui->milk_g, ui->empty_item == 2);
     if (!have_previous || recipe_total(ui) != recipe_total(&previous))
         draw_value(76, recipe_total(ui));
     if (!have_previous || ui->dispensed_g != previous.dispensed_g)
         draw_value(90, ui->dispensed_g);
-    if (stage_changed || selection_changed) draw_menu(ui);
+    if (stage_changed || selection_changed || empty_changed) draw_menu(ui);
     if (stage_changed || selection_changed || ui->message != previous.message)
         draw_status(ui);
 
     previous = *ui;
     have_previous = 1;
+}
+
+void CoffeeUI_SetScreen(uint8_t on)
+{
+    static const uint8_t display_off[] = {ST7735_DISPOFF, 0, 0};
+    static const uint8_t display_on[]  = {ST7735_DISPON, 0, 0};
+    if (on) {
+        sendCommands(display_on, 1);
+        LCD_brightness(LCD_ON_BRIGHTNESS);
+    } else {
+        LCD_brightness(0);
+        sendCommands(display_off, 1);
+    }
 }
