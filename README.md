@@ -632,8 +632,16 @@ If you’ve never made a GitHub pages website before, you can follow this webpag
 
 ### 1. Video
 
-### 2. Images
+https://drive.google.com/file/d/1kfACWgdjMJMzzlLrFzGS94DRbrTBP6u2/view?usp=drive_link
 
+### 2. Images
+![MyBrew MVP Prototype, front view](images/MVP01.jpg)
+
+![MyBrew MVP Prototype, side view](images/MVP03.jpg)
+
+![MyBrew MVP Prototype, back view](images/MVP04.jpg)
+
+![MyBrew MVP Prototype, inner view](images/MVP05.jpg)
 ### 3. Results
 
 #### 3.1 Software Requirements Specification (SRS) Results
