@@ -287,25 +287,42 @@ static void handle_encoder(rotary_event_t key, uint32_t now)
     ui.message = 0;
 }
 
-/* Standby only while no cup is involved (TARE idle / WAIT_CUP). The screen
- * goes dark after STANDBY_TIMEOUT_MS without any sonar echo within 1 m; a
- * single echo, a knob press or leaving those stages turns it back on. Input
- * that wakes the screen is consumed so it cannot also start a tare. */
+/* 【待机管理】每轮主循环调用一次，决定屏幕该亮还是该灭。
+ *
+ * 核心就是一个时间戳 presence_at =“最近一次确认有人/有事的时刻”：
+ *   - scan_sonar() 测到 1 m 内有东西时会把它刷新成 now；
+ *   - 本函数在“不该待机”的情况下也把它刷新成 now。
+ * 只要 now - presence_at 超过 STANDBY_TIMEOUT_MS（10 s）就熄屏，
+ * presence_at 一被刷新（时间差变回 < 10 s）就自动亮屏。
+ *
+ * 只有两个“台上没杯、机器在闲等”的阶段允许待机：
+ *   TARE（还没按旋钮开始归零时）和 WAIT_CUP。
+ * 其它阶段（调配方、注液、完成、报错、缺液）一律保持亮屏。
+ *
+ * key、joy 传的是指针：熄屏期间把本轮的按键和摇杆事件清掉（“吞掉”），
+ * 这样用户按旋钮只会点亮屏幕，不会顺带触发归零之类的操作。 */
 static void update_standby(uint32_t now, rotary_event_t *key, joystick_event_t *joy)
 {
+    /* 当前是不是允许待机的“闲等”阶段（归零已开始时不算，避免采样中途熄屏）。 */
     bool idle_stage = (ui.stage == COFFEE_TARE && !tare_started) ||
                       ui.stage == COFFEE_WAIT_CUP;
+    /* 不在闲等阶段：一直刷新时间戳，所以永远不会熄屏；
+     * 熄屏时因放杯等原因离开闲等阶段，也会因此立刻亮屏。 */
     if (!idle_stage) presence_at = now;
     if (screen_off) {
+        /* 熄屏时按旋钮 = 唤醒（防止超声波坏了屏幕再也亮不起来）。 */
         if (*key == ROTARY_EVENT_PRESS) presence_at = now;
+        /* 熄屏期间的输入全部作废，只用来唤醒。 */
         *key = ROTARY_EVENT_NONE;
         *joy = JOYSTICK_NONE;
     }
+    /* 距上次有人/有事已满 10 s → 应该熄屏。 */
     bool sleep = expired(now, presence_at, STANDBY_TIMEOUT_MS);
+    /* 只在“亮→灭”或“灭→亮”的那一刻真正操作屏幕，平时什么都不发。 */
     if (sleep != screen_off) {
         screen_off = sleep;
-        CoffeeUI_SetScreen(!sleep);
-        (void)uart_write_line(sleep ? "STANDBY\r\n" : "WAKE\r\n");
+        CoffeeUI_SetScreen(!sleep);   /* 关/开背光和显示，显存内容保留，亮屏不用重画 */
+        (void)uart_write_line(sleep ? "STANDBY\r\n" : "WAKE\r\n");   /* 串口打印，方便调试 */
     }
 }
 

@@ -2,10 +2,8 @@
 #define MYBREW_BUZZER_H
 #include <stdint.h>
 
-/* Non-blocking buzzer on BUZZER_BIT (Pins.h), active HIGH.
- * Active buzzer: pin held HIGH while sounding (fixed pitch).
- * Passive buzzer (BUZZER_PASSIVE = 1): the 4 kHz Timer2 tick toggles the pin
- * every buzzer_half_period ticks -> tone = 2000 Hz / half_period. */
+/* Non-blocking passive buzzer on BUZZER_BIT (Pins.h). The 4 kHz Timer2 tick
+ * toggles the pin every buzzer_half_period ticks -> tone = 2000 Hz / half_period. */
 extern volatile uint8_t buzzer_tone_enabled;
 extern volatile uint8_t buzzer_half_period;
 

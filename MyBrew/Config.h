@@ -49,10 +49,8 @@
 #define READY_BEEP_MS              120U
 #define READY_GAP_MS               100U
 
-/* 0 = active buzzer (has its own oscillator, just needs DC).
- * 1 = passive buzzer: PD0 is toggled by the 4 kHz Timer2 tick.
- * Tone = 2000 Hz / half-period ticks (only matters for a passive buzzer). */
-#define BUZZER_PASSIVE             1
+/* Passive buzzer: PD0 is toggled by the 4 kHz Timer2 tick.
+ * Tone = 2000 Hz / half-period ticks. */
 #define BUZZER_LOW_HALF_TICKS      4U   /* 500 Hz: empty reservoir */
 #define BUZZER_HIGH_HALF_TICKS     1U   /* 2 kHz: drink ready */
 

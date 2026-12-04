@@ -13,13 +13,8 @@ static bool active, sounding;
 static void output(bool on)
 {
     sounding = on;
-#if BUZZER_PASSIVE
     buzzer_tone_enabled = on;           /* Timer2 ISR toggles the pin. */
-    if (!on) BUZZER_PORT &= (uint8_t)~(1U << BUZZER_BIT);
-#else
-    if (on) BUZZER_PORT |= 1U << BUZZER_BIT;
-    else    BUZZER_PORT &= (uint8_t)~(1U << BUZZER_BIT);
-#endif
+    if (!on) BUZZER_PORT &= (uint8_t)~(1U << BUZZER_BIT);   /* Rest LOW. */
 }
 
 void buzzer_init(void)
