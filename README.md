@@ -12,7 +12,7 @@
 
 **GitHub Repository URL:** https://github.com/upenn-embedded/ese5190-s26-finalproject-t5
 
-<!-- **GitHub Pages Website URL:** [for final submission]* -->
+**GitHub Pages Website URL:** https://upenn-embedded.github.io/ese5190-s26-finalproject-t5/
 
 ## Final Project Proposal
 
@@ -627,8 +627,7 @@ Because the MCU has few free pins left, we chose to wire the pump indicator LEDs
 
 ## Final Report
 
-<!-- Don't forget to make the GitHub pages public website!
-If you’ve never made a GitHub pages website before, you can follow this webpage (though, substitute your final project repository for the GitHub username one in the quickstart guide):  [https://docs.github.com/en/pages/quickstart](https://docs.github.com/en/pages/quickstart) -->
+Website:https://upenn-embedded.github.io/ese5190-s26-finalproject-t5/
 
 ### 1. Video
 
@@ -727,5 +726,9 @@ https://drive.google.com/file/d/1kfACWgdjMJMzzlLrFzGS94DRbrTBP6u2/view?usp=drive
 
 ### 4. Conclusion
 
-MyBrew brings together embedded firmware, sensors, pumps, and a simple user interface to automate beverage dispensing. The prototype demonstrated a complete water-dispensing cycle, from setting the recipe to stopping the pump at the target weight. Through this project, we learned how to integrate individual components into a working system and use sensor feedback to control a physical process.
+MyBrew brought the scale, pumps, LCD, and physical controls together into a working beverage dispenser. The prototype complete a water-dispensing cycle: the user set a tailored recipe, the LCD showed the weight as the cup filled, and the pump stopped automatically. Running one pump at a time and recording a fresh weight baseline for each ingredient let us use a single scale for the entire recipe. This project taught us how to turn a sensor reading into a control decision and how to make that decision visible to the user.
+
+Integration exposed problems we had not anticipated. An ultrasonic sensor could miss an echo even with a cup in place, so we made consecutive load-cell readings the primary check for cup presence. We also traced progress-bar flicker to the LCD clearing and redrawing the whole bar on each update. Redrawing only the part that changed addressed that issue. As we ran out of available pins, we dropped the planned milk-temperature sensor and added a check for whether the cup gains weight during dispensing. That experience taught us to budget pins and timers early and to test components together while the machine is running.
+
+If we repeated the project, we would define the test procedure earlier and record measurements as each feature was integrated. A possible next step is to add an ESP32 as a Wi-Fi interface so users can adjust the amounts of water, coffee, and milk from a phone. The ATmega328PB would still validate the recipe, check that a cup is present, and control the pumps. Wireless control would be an optional extension, depending on the available pins and communication interface.
 
