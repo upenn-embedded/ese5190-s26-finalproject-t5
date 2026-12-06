@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="MyBrew is a weight-controlled drink mixer built by Team 05 for ESE 5190 at Penn Engineering.">
+  <meta name="theme-color" content="#111513">
+  <title>MyBrew | ESE 5190</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="./">MyBrew<span>.</span></a>
+      <nav aria-label="Main navigation">
+        <a href="#demo">Demo</a>
+        <a href="#hardware">Hardware</a>
+        <a href="#specifications-results">Results</a>
+        <a href="./report.html#final-report">Final Report</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero shell" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">Penn Engineering · ESE 5190 · Team 05</p>
+        <h1 id="hero-title">MyBrew<span>.</span></h1>
+        <p class="lead">An automated drink mixer that dispenses water, coffee concentrate, and milk by weight.</p>
+        <div class="actions">
+          <a class="button primary" href="#demo">Watch the demo</a>
+          <a class="button secondary" href="https://github.com/upenn-embedded/ese5190-s26-finalproject-t5">View on GitHub</a>
+        </div>
+      </div>
+      <figure class="hero-image">
+        <img src="./images/MVP01.jpg" width="4284" height="5712" fetchpriority="high" alt="Front of the MyBrew prototype with its LCD, rotary encoder, joystick, and cup platform">
+        <figcaption>The MyBrew prototype</figcaption>
+      </figure>
+    </section>
+
+    <section class="workflow" aria-labelledby="workflow-title">
+      <div class="shell">
+        <h2 id="workflow-title">How it works</h2>
+        <ol class="steps">
+          <li><h3>Zero the scale</h3><p>Tare the empty platform, then place your cup on it.</p></li>
+          <li><h3>Set your recipe</h3><p>Select an ingredient with the joystick and turn the dial to set its weight in grams.</p></li>
+          <li><h3>Start dispensing</h3><p>The pumps run one at a time. A load cell measures each addition so the controller knows when to stop.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="demo" class="shell demo" aria-labelledby="demo-title">
+      <h2 id="demo-title">Final demonstration</h2>
+      <p>See the controls, the live LCD readout, and the prototype in operation.</p>
+      <iframe
+        class="demo-player"
+        src="https://drive.google.com/file/d/1kfACWgdjMJMzzlLrFzGS94DRbrTBP6u2/preview"
+        title="MyBrew final demonstration video"
+        width="960"
+        height="540"
+        loading="lazy"
+        allowfullscreen
+      ></iframe>
+      <a class="demo-link" href="https://drive.google.com/file/d/1kfACWgdjMJMzzlLrFzGS94DRbrTBP6u2/view?usp=drive_link">Open the video in Google Drive</a>
+    </section>
+
+    <section id="hardware" class="hardware" aria-labelledby="hardware-title">
+      <div class="shell">
+        <h2 id="hardware-title">Inside MyBrew</h2>
+        <p>An ATmega328PB reads the scale through an HX711 and controls three 12 V pumps. Separate tubes carry each liquid to the cup.</p>
+        <div class="gallery">
+          <figure>
+            <img src="./images/MVP02.jpg" width="3024" height="4032" loading="lazy" alt="Close-up of the MyBrew LCD showing the recipe and the controls below it">
+            <figcaption>LCD, rotary encoder, and joystick</figcaption>
+          </figure>
+          <figure>
+            <img src="./images/MVP03.jpg" width="4284" height="5712" loading="lazy" alt="Side view showing the controller board and pump driver wiring">
+            <figcaption>Controller and pump drivers</figcaption>
+          </figure>
+          <figure>
+            <img src="./images/MVP04.jpg" width="4284" height="5712" loading="lazy" alt="Rear view of three bottles connected to the pumps">
+            <figcaption>Pumps and ingredient reservoirs</figcaption>
+          </figure>
+          <figure>
+            <img src="./images/MVP05.jpg" width="2316" height="3088" loading="lazy" alt="Close-up of the three outlet tubes held together above the cup area">
+            <figcaption>Three outlets above the cup</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="specifications-results" class="shell results" aria-labelledby="results-title">
+      <h2 id="results-title">Specifications Results</h2>
+      <div class="results-grid">
+        <section class="result-panel" aria-labelledby="srs-title">
+          <h3 id="srs-title">SRS <span>Software Requirements Specification</span></h3>
+          <dl>
+            <dt><span>SRS-01, SRS-02</span> Timing and recipe controls</dt>
+            <dd>Timer2 provides a 1 ms timebase for the main loop. The joystick selects an ingredient and each encoder step changes its target by 1 g. The encoder button uses a 25 ms debounce.</dd>
+            <dt><span>SRS-04, SRS-05</span> Weight-based dispensing</dt>
+            <dd>The firmware averages eight HX711 readings for tare and records a fresh starting weight for each ingredient. It runs the water, coffee, and milk pumps in order, skips zero-gram ingredients, and allows 500 ms for drips after each pump stops. The demo showed the water pump stopping at its target weight.</dd>
+            <dt><span>SRS-06</span> Display and logging</dt>
+            <dd>The ST7735 shows ingredient targets, poured weight, and progress. It redraws changed areas at most 10 times per second. The transmit-only UART logs state changes for validation.</dd>
+            <dt><span>SRS-07, SRS-08</span> Safety and state control</dt>
+            <dd>The eight-state controller enables pumps only in <code>BREWING</code>. Cup removal returns the system to tare. A scale timeout, a 100 s pump timeout, or user cancellation also stops dispensing. Shutdown latency remains unmeasured.</dd>
+            <dt><span>SRS-09, SRS-10</span> Refill and completion alerts</dt>
+            <dd>If the cup gains less than 1 g in 10 s while pumping, the machine stops, displays a refill prompt, and sounds one low beep. A completed drink triggers two high beeps.</dd>
+            <dt><span>SRS-11, SRS-12</span> Standby and tare guard</dt>
+            <dd>Three ultrasonic readings within 50 mm block taring with a cup in place. On the tare and cup-wait screens, the display enters standby after 10 s with no object within 1 m. A nearby echo or a knob press wakes it.</dd>
+          </dl>
+        </section>
+        <section class="result-panel" aria-labelledby="hrs-title">
+          <h3 id="hrs-title">HRS <span>Hardware Requirements Specification</span></h3>
+          <dl>
+            <dt><span>HRS-01</span> Power supply</dt>
+            <dd>A USB-C PD sink powers the 12 V pumps, and a buck converter powers the low-voltage electronics. At MVP, the rails measured 12.20 V and 5.45 V. The buck reading exceeded the 5.25 V limit, and regulation at 500 mA remains unverified.</dd>
+            <dt><span>HRS-02, HRS-03</span> Pumps and drivers</dt>
+            <dd>Three 12 V pumps have independent on/off drivers. The original target was 50 mL of water in 60 s. Dispensing the maximum 100 g ingredient before the firmware timeout requires an average of at least 1 g/s. Each channel still needs a timed test and a reset check to verify the pump stays off.</dd>
+            <dt><span>HRS-04</span> Weight sensing</dt>
+            <dd>A load cell and HX711 measure the cup and its contents. Accuracy within ±5 g over the full 0–500 g range remains unverified.</dd>
+            <dt><span>HRS-06, HRS-07</span> Controls and display</dt>
+            <dd>A rotary encoder and two-axis analog joystick provide local input. A 160 × 128 ST7735 uses SPI and a PWM backlight for standby. Input reliability counts and the backlight cutoff are part of hardware validation.</dd>
+            <dt><span>HRS-08, HRS-09</span> Buzzer and ultrasonic sensor</dt>
+            <dd>A transistor switches the passive buzzer for 500 Hz and 2 kHz tones. The ultrasonic sensor serves both the cup tare guard and display wake-up. The verification targets are audibility at 0.5 m and presence detection at 1 m.</dd>
+            <dt><span>HRS-10</span> Pin and timer budget</dt>
+            <dd>The 16 MHz ATmega328PB uses Timer0 for the backlight, Timer1 for ultrasonic echo timing, and Timer2 for the timebase and buzzer. The buzzer uses PD0, leaving UART available for transmit only.</dd>
+          </dl>
+        </section>
+      </div>
+      <section class="conclusion" aria-labelledby="conclusion-title">
+        <h3 id="conclusion-title">Conclusion</h3>
+        <p>MyBrew demonstrated a complete water-dispensing cycle, from setting a recipe to tracking the poured weight on the LCD and stopping the pump automatically. Using a fresh weight baseline for each ingredient lets one scale measure the whole recipe.</p>
+        <p>During integration, the ultrasonic sensor sometimes missed a cup, so we made consecutive load-cell readings the primary check during dispensing. We fixed LCD progress-bar flicker by redrawing only the portion that changed. These issues taught us to budget pins and timers earlier and test components together as we integrate them.</p>
+        <p>In a future build, we would define our test procedures earlier and record results as each feature comes online. An optional extension is an ESP32 interface for adjusting recipe amounts over Wi-Fi. The ATmega328PB would still validate the recipe, check for the cup, and control the pumps. The extension depends on finding a suitable communication interface within the pin budget.</p>
+      </section>
+    </section>
+
+    <section id="final-report" class="shell report" aria-labelledby="report-title">
+      <div>
+        <h2 id="report-title">Final report</h2>
+        <p>Explore the system design, software and hardware requirements, validation results, and our project reflection.</p>
+      </div>
+      <div class="actions">
+        <a class="button primary" href="./report.html#final-report">Read the final report</a>
+        <a class="button secondary" href="https://github.com/upenn-embedded/ese5190-s26-finalproject-t5">View on GitHub</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell">MyBrew · Team 05 · ESE 5190</div>
+  </footer>
+</body>
+</html>
