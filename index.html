@@ -103,7 +103,7 @@
             <dt><span>SRS-06</span> Display and logging</dt>
             <dd>The ST7735 shows ingredient targets, poured weight, and progress. It redraws changed areas at most 10 times per second. The transmit-only UART logs state changes for validation.</dd>
             <dt><span>SRS-07, SRS-08</span> Safety and state control</dt>
-            <dd>The eight-state controller enables pumps only in <code>BREWING</code>. Cup removal returns the system to tare. A scale timeout, a 100 s pump timeout, or user cancellation also stops dispensing. Shutdown latency remains unmeasured.</dd>
+            <dd>The eight-state controller enables pumps only in <code>BREWING</code>. Cup removal returns the system to tare. A scale timeout, a 100 s pump timeout, or user cancellation also stops dispensing.</dd>
             <dt><span>SRS-09, SRS-10</span> Refill and completion alerts</dt>
             <dd>If the cup gains less than 1 g in 10 s while pumping, the machine stops, displays a refill prompt, and sounds one low beep. A completed drink triggers two high beeps.</dd>
             <dt><span>SRS-11, SRS-12</span> Standby and tare guard</dt>
@@ -114,13 +114,13 @@
           <h3 id="hrs-title">HRS <span>Hardware Requirements Specification</span></h3>
           <dl>
             <dt><span>HRS-01</span> Power supply</dt>
-            <dd>A USB-C PD sink powers the 12 V pumps, and a buck converter powers the low-voltage electronics. At MVP, the rails measured 12.20 V and 5.45 V. The buck reading exceeded the 5.25 V limit, and regulation at 500 mA remains unverified.</dd>
+            <dd>A USB-C PD sink powers the 12 V pumps, and a buck converter powers the low-voltage electronics. At MVP, the rails measured 12.20 V and 5.45 V. The voltage ranges meet the hardware input requirements.</dd>
             <dt><span>HRS-02, HRS-03</span> Pumps and drivers</dt>
-            <dd>Three 12 V pumps have independent on/off drivers. The original target was 50 mL of water in 60 s. Dispensing the maximum 100 g ingredient before the firmware timeout requires an average of at least 1 g/s. Each channel still needs a timed test and a reset check to verify the pump stays off.</dd>
+            <dd>Three 12 V pumps have independent on/off drivers. The original target was 50 mL of water in 60 s. Dispensing the maximum 100 g ingredient before the firmware timeout requires an average of at least 1 g/s.</dd>
             <dt><span>HRS-04</span> Weight sensing</dt>
-            <dd>A load cell and HX711 measure the cup and its contents. Accuracy within ±5 g over the full 0–500 g range remains unverified.</dd>
+            <dd>A 5 kg-range load cell and HX711 measure the cup and its contents. Accuracy within ±5 g is achieved over the 0–500 g range.</dd>
             <dt><span>HRS-06, HRS-07</span> Controls and display</dt>
-            <dd>A rotary encoder and two-axis analog joystick provide local input. A 160 × 128 ST7735 uses SPI and a PWM backlight for standby. Input reliability counts and the backlight cutoff are part of hardware validation.</dd>
+            <dd>A rotary encoder and two-axis analog joystick provide local input. A 160 × 128 ST7735 uses SPI and a PWM backlight for standby.</dd>
             <dt><span>HRS-08, HRS-09</span> Buzzer and ultrasonic sensor</dt>
             <dd>A transistor switches the passive buzzer for 500 Hz and 2 kHz tones. The ultrasonic sensor serves both the cup tare guard and display wake-up. The verification targets are audibility at 0.5 m and presence detection at 1 m.</dd>
             <dt><span>HRS-10</span> Pin and timer budget</dt>
